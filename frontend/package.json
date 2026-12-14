@@ -15,7 +15,8 @@
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"cap:sync": "npm run build && cap sync android"
 	},
 	"devDependencies": {
 		"@capacitor/cli": "^8.7.1",
@@ -29,8 +30,8 @@
 	},
 	"dependencies": {
 		"@capacitor/android": "^9.2.0",
-		"@capacitor/camera": "^9.0.1",
+		"@capacitor/camera": "^8.2.8",
 		"@capacitor/core": "^9.2.0",
-		"@capacitor/geolocation": "^9.0.0"
+		"@capacitor/geolocation": "^8.2.6"
 	}
 }
