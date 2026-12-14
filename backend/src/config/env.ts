@@ -6,7 +6,6 @@ dotenv.config();
 const databaseUrl = process.env.DATABASE_URL?.trim() || undefined;
 
 const baseRequiredVars = [
-  "PORT",
   "JWT_SECRET",
   "JWT_EXPIRES_IN",
   "CORS_ORIGIN",
@@ -37,7 +36,7 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-const port = Number(process.env.PORT);
+const port = Number(process.env.PORT ?? "3000");
 const dbPort = process.env.DB_PORT ? Number(process.env.DB_PORT) : 5432;
 
 if (Number.isNaN(port) || port <= 0) {
