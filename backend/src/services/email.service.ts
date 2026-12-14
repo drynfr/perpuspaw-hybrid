@@ -8,48 +8,69 @@ interface SendEmailPayload {
   text: string;
 }
 
-// Cek apakah kredensial Cloudflare Email Sending API sudah terisi di .env
+// Cek apakah kredensial provider email aktif (Resend atau Cloudflare) sudah terisi di .env
 export function isEmailConfigured(): boolean {
-  return Boolean(
-    env.email.cfAccountId && env.email.cfApiToken && env.email.fromAddress
-  );
+  if (!env.email.fromAddress) return false;
+  if (env.email.provider === "resend") {
+    return Boolean(env.email.resendApiKey);
+  }
+  return Boolean(env.email.cfAccountId && env.email.cfApiToken);
 }
 
-// Kirim email transaksional via Cloudflare Email Service REST API
+// Kirim email transaksional via provider aktif (Resend / Cloudflare Email Service REST API)
 export async function sendEmail(payload: SendEmailPayload): Promise<void> {
   if (!isEmailConfigured()) {
+    const hint =
+      env.email.provider === "resend"
+        ? "RESEND_API_KEY"
+        : "CF_ACCOUNT_ID / CF_EMAIL_API_TOKEN";
     throw new HttpError(
       503,
-      "Layanan email belum dikonfigurasi di server (CF_ACCOUNT_ID / CF_EMAIL_API_TOKEN)."
+      `Layanan email belum dikonfigurasi di server (${hint}).`
     );
   }
 
-  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
-    env.email.cfAccountId
-  )}/email/sending/send`;
+  const isResend = env.email.provider === "resend";
+  const endpoint = isResend
+    ? "https://api.resend.com/emails"
+    : `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+        env.email.cfAccountId
+      )}/email/sending/send`;
+
+  const token = isResend ? env.email.resendApiKey : env.email.cfApiToken;
+  const body = isResend
+    ? {
+        from: `${env.email.fromName} <${env.email.fromAddress}>`,
+        to: [payload.to],
+        subject: payload.subject,
+        html: payload.html,
+        text: payload.text,
+      }
+    : {
+        from: {
+          address: env.email.fromAddress,
+          name: env.email.fromName,
+        },
+        to: payload.to,
+        subject: payload.subject,
+        html: payload.html,
+        text: payload.text,
+      };
 
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env.email.cfApiToken}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      from: {
-        address: env.email.fromAddress,
-        name: env.email.fromName,
-      },
-      to: payload.to,
-      subject: payload.subject,
-      html: payload.html,
-      text: payload.text,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
     const errBody = await response.text().catch(() => "");
+    const providerLabel = isResend ? "Resend" : "Cloudflare Email Sending";
     console.error(
-      `[EMAIL ERROR] Cloudflare Email Sending gagal (${response.status}): ${errBody.slice(0, 300)}`
+      `[EMAIL ERROR] ${providerLabel} gagal (${response.status}): ${errBody.slice(0, 300)}`
     );
     throw new HttpError(
       502,

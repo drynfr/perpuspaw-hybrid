@@ -54,6 +54,14 @@ const dbSsl =
   (process.env.DB_SSL ?? "false").trim().toLowerCase() === "true" ||
   (process.env.DB_SSL ?? "").trim() === "1";
 
+const rawEmailProvider = (process.env.EMAIL_PROVIDER ?? "").trim().toLowerCase();
+const emailProvider: "resend" | "cloudflare" =
+  rawEmailProvider === "resend" || rawEmailProvider === "cloudflare"
+    ? rawEmailProvider
+    : process.env.RESEND_API_KEY?.trim()
+      ? "resend"
+      : "cloudflare";
+
 export const env = {
   port,
   db: {
@@ -74,6 +82,8 @@ export const env = {
     .map((origin) => origin.trim())
     .filter(Boolean),
   email: {
+    provider: emailProvider,
+    resendApiKey: (process.env.RESEND_API_KEY ?? "").trim(),
     cfAccountId: (process.env.CF_ACCOUNT_ID ?? "").trim(),
     cfApiToken: (process.env.CF_EMAIL_API_TOKEN ?? "").trim(),
     fromAddress: (process.env.EMAIL_FROM ?? "noreply@drynfr.my.id").trim(),
