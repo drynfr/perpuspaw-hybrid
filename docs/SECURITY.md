@@ -22,8 +22,10 @@ Middleware `requireRole("admin")` ditegakkan di sisi server sehingga manipulasi 
 | Resource | Endpoint | Publik | Anggota (`role: "anggota"`) | Admin (`role: "admin"`) |
 |---|---|---|---|---|
 | Health | `GET /api/health` | Izinkan | Izinkan | Izinkan |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Izinkan | Izinkan | Izinkan |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Izinkan (OTP/reset wajib mode Email ON) | Izinkan | Izinkan |
 | Auth | `GET /api/auth/me` | `401` | Milik sendiri | Milik sendiri |
+| Settings | `GET /api/settings/auth` | Izinkan | Izinkan | Izinkan |
+| Settings | `PATCH /api/settings/auth` | `401` | **`403 Akses ditolak`** | Izinkan |
 | Buku | `GET /api/buku`, `GET /api/buku/:id` | Izinkan | Izinkan | Izinkan |
 | Buku | `POST /api/buku`, `PUT /api/buku/:id`, `DELETE /api/buku/:id` | `401` | **`403 Akses ditolak`** | Izinkan |
 | Anggota | `GET/POST/PUT/DELETE /api/anggota/*` | `401` | **`403 Akses ditolak`** | Izinkan |
@@ -51,8 +53,14 @@ Seluruh operasi peminjaman mengacu pada klaim identitas terverifikasi `req.user!
 - **HTTP Security Headers (`helmet`)**: mengaktifkan header pertahanan bawaan (`X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Strict-Transport-Security`, dll.).
 - **Rate Limiting (`express-rate-limit`)**:
   - Endpoint autentikasi (`/api/auth/login`, `/api/auth/register`): maksimal **20 permintaan / 15 menit / IP** (mitigasi brute-force & credential stuffing).
+  - Endpoint OTP & email (`/api/auth/verify-email`, `/api/auth/resend-verification`, `/api/auth/forgot-password`, `/api/auth/reset-password`): maksimal **10 permintaan / 15 menit / IP**.
   - Endpoint API umum (`/api/*`): maksimal **200 permintaan / 15 menit / IP** (mengecualikan path auth agar tidak dihitung ganda).
   - Respons `429 Too Many Requests` mengikuti envelope standar `{ "success": false, "message": "Terlalu banyak permintaan, coba lagi nanti." }`.
+- **Verifikasi Email & Reset Password (`noreply@drynfr.my.id`)**:
+  - Dikendalikan secara global oleh Admin melalui `PATCH /api/settings/auth` (`app_settings.email_auth_enabled`) dan ditegakkan di sisi server (saat OFF, `forgot-password`/`reset-password` ditolak `403` dan anggota diarahkan ke staf perpustakaan).
+  - Kode OTP 6 digit dibuat dengan `crypto.randomInt`, disimpan di tabel `auth_tokens` dalam bentuk **hash SHA-256** (bukan plaintext), berlaku 15 menit, sekali pakai (`usedAt`), dan otomatis menginvalidasi token lama.
+  - Anti user-enumeration: `forgot-password` dan `resend-verification` selalu mengembalikan respons `200 OK` generik.
+  - Pengiriman email menggunakan **Cloudflare Email Sending REST API** (`noreply@drynfr.my.id`) dengan tanda tangan DKIM/ARC otomatis dan kredensial `CF_ACCOUNT_ID`/`CF_EMAIL_API_TOKEN` dari `.env`.
 - **CORS Allowlist (`CORS_ORIGIN`)**: hanya mengizinkan origin terdaftar (Web produksi `https://perpusapkpaw.drynfr.my.id`, Vite dev lokal, dan WebView Capacitor `https://localhost` / `capacitor://localhost`).
 
 ---

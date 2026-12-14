@@ -3,6 +3,8 @@ import { env } from "./env";
 import { Anggota } from "../entities/Anggota";
 import { Buku } from "../entities/Buku";
 import { Peminjaman } from "../entities/Peminjaman";
+import { AppSetting } from "../entities/AppSetting";
+import { AuthToken } from "../entities/AuthToken";
 
 // Konfigurasi koneksi PostgreSQL menggunakan TypeORM (mendukung DB lokal maupun Cloud SSL)
 export const AppDataSource = new DataSource({
@@ -20,5 +22,5 @@ export const AppDataSource = new DataSource({
   // synchronize: true untuk sinkronisasi skema otomatis; produksi skala besar gunakan migration
   synchronize: true,
   logging: false,
-  entities: [Anggota, Buku, Peminjaman],
+  entities: [Anggota, Buku, Peminjaman, AppSetting, AuthToken],
 });

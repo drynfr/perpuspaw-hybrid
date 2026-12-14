@@ -27,6 +27,9 @@ export class Anggota {
   @Column({ type: "varchar", length: 20, default: "anggota" })
   role: string;
 
+  @Column({ type: "boolean", default: true })
+  emailVerified: boolean;
+
   @CreateDateColumn({ type: "timestamp" })
   createdAt: Date;
 

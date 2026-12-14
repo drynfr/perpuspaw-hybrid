@@ -40,9 +40,20 @@ export interface AuthPayload {
 	anggota: Anggota;
 }
 
+export interface RegisterPayload extends Anggota {
+	requiresVerification?: boolean;
+}
+
+export interface AuthSettingsPayload {
+	emailAuthEnabled: boolean;
+	emailConfigured: boolean;
+	senderAddress: string;
+}
+
 interface ApiEnvelope<T> {
 	success: boolean;
 	message?: string;
+	code?: string;
 	data: T;
 	errors?: FieldError[];
 }
@@ -50,12 +61,14 @@ interface ApiEnvelope<T> {
 // Kelas error khusus untuk menampung status HTTP dan daftar error validasi dari server
 export class ApiError extends Error {
 	status: number;
+	code?: string;
 	errors: FieldError[];
 
-	constructor(message: string, status: number, errors: FieldError[] = []) {
+	constructor(message: string, status: number, errors: FieldError[] = [], code?: string) {
 		super(message);
 		this.name = 'ApiError';
 		this.status = status;
+		this.code = code;
 		this.errors = errors;
 	}
 }
@@ -96,7 +109,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 			localStorage.removeItem('user');
 		}
 		const pesan = isi?.message ?? `Permintaan gagal (HTTP ${response.status}).`;
-		throw new ApiError(pesan, response.status, isi?.errors ?? []);
+		throw new ApiError(pesan, response.status, isi?.errors ?? [], isi?.code);
 	}
 
 	return isi.data;
@@ -115,10 +128,57 @@ export function loginApi(email: string, password: string): Promise<AuthPayload> 
 	});
 }
 
-export function registerApi(nama: string, email: string, password: string): Promise<Anggota> {
-	return request<Anggota>('/auth/register', {
+export function registerApi(
+	nama: string,
+	email: string,
+	password: string
+): Promise<RegisterPayload> {
+	return request<RegisterPayload>('/auth/register', {
 		method: 'POST',
 		body: JSON.stringify({ nama, email, password })
+	});
+}
+
+export function verifyEmailApi(email: string, code: string): Promise<AuthPayload> {
+	return request<AuthPayload>('/auth/verify-email', {
+		method: 'POST',
+		body: JSON.stringify({ email, code })
+	});
+}
+
+export function resendVerificationApi(email: string): Promise<null> {
+	return request<null>('/auth/resend-verification', {
+		method: 'POST',
+		body: JSON.stringify({ email })
+	});
+}
+
+export function forgotPasswordApi(email: string): Promise<null> {
+	return request<null>('/auth/forgot-password', {
+		method: 'POST',
+		body: JSON.stringify({ email })
+	});
+}
+
+export function resetPasswordApi(
+	email: string,
+	code: string,
+	newPassword: string
+): Promise<null> {
+	return request<null>('/auth/reset-password', {
+		method: 'POST',
+		body: JSON.stringify({ email, code, newPassword })
+	});
+}
+
+export function getAuthSettingsApi(): Promise<AuthSettingsPayload> {
+	return request<AuthSettingsPayload>('/settings/auth');
+}
+
+export function updateAuthSettingsApi(emailAuthEnabled: boolean): Promise<AuthSettingsPayload> {
+	return request<AuthSettingsPayload>('/settings/auth', {
+		method: 'PATCH',
+		body: JSON.stringify({ emailAuthEnabled })
 	});
 }
 

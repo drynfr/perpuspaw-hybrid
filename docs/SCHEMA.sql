@@ -47,13 +47,14 @@
 
 -- 1. Tabel Anggota (sekaligus akun pengguna dengan RBAC admin / anggota)
 CREATE TABLE IF NOT EXISTS "anggota" (
-    "id"        SERIAL PRIMARY KEY,
-    "nama"      VARCHAR(100) NOT NULL,
-    "email"     VARCHAR(150) NOT NULL UNIQUE,
-    "password"  VARCHAR(255) NOT NULL,
-    "role"      VARCHAR(20)  NOT NULL DEFAULT 'anggota'
-                CHECK ("role" IN ('admin', 'anggota')),
-    "createdAt" TIMESTAMP    NOT NULL DEFAULT NOW()
+    "id"            SERIAL PRIMARY KEY,
+    "nama"          VARCHAR(100) NOT NULL,
+    "email"         VARCHAR(150) NOT NULL UNIQUE,
+    "password"      VARCHAR(255) NOT NULL,
+    "role"          VARCHAR(20)  NOT NULL DEFAULT 'anggota'
+                    CHECK ("role" IN ('admin', 'anggota')),
+    "emailVerified" BOOLEAN      NOT NULL DEFAULT TRUE,
+    "createdAt"     TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
 -- 2. Tabel Buku (katalog koleksi perpustakaan)
@@ -92,8 +93,33 @@ CREATE TABLE IF NOT EXISTS "peminjaman" (
         ON UPDATE CASCADE
 );
 
--- Indeks pendukung performa filter anti-IDOR, status, dan pencarian katalog
+-- 4. Tabel Pengaturan Global Aplikasi (toggle mode Email ON/OFF oleh Admin)
+CREATE TABLE IF NOT EXISTS "app_settings" (
+    "key"       VARCHAR(64)  PRIMARY KEY,
+    "value"     VARCHAR(255) NOT NULL,
+    "updatedAt" TIMESTAMP    NOT NULL DEFAULT NOW()
+);
+
+-- 5. Tabel Token OTP Sekali Pakai (disimpan sebagai hash SHA-256, berlaku 15 menit)
+CREATE TABLE IF NOT EXISTS "auth_tokens" (
+    "id"        SERIAL PRIMARY KEY,
+    "anggotaId" INTEGER     NOT NULL,
+    "purpose"   VARCHAR(32) NOT NULL CHECK ("purpose" IN ('verify_email', 'reset_password')),
+    "tokenHash" VARCHAR(64) NOT NULL,
+    "expiresAt" TIMESTAMP   NOT NULL,
+    "usedAt"    TIMESTAMP   NULL,
+    "createdAt" TIMESTAMP   NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT "FK_auth_tokens_anggota"
+        FOREIGN KEY ("anggotaId")
+        REFERENCES "anggota" ("id")
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+);
+
+-- Indeks pendukung performa filter anti-IDOR, status, OTP, dan pencarian katalog
 CREATE INDEX IF NOT EXISTS "IDX_peminjaman_anggotaId" ON "peminjaman" ("anggotaId");
 CREATE INDEX IF NOT EXISTS "IDX_peminjaman_bukuId"    ON "peminjaman" ("bukuId");
 CREATE INDEX IF NOT EXISTS "IDX_peminjaman_status"    ON "peminjaman" ("status");
 CREATE INDEX IF NOT EXISTS "IDX_buku_judul"           ON "buku" ("judul");
+CREATE INDEX IF NOT EXISTS "IDX_auth_tokens_lookup"   ON "auth_tokens" ("anggotaId", "purpose");

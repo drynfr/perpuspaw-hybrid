@@ -1,11 +1,14 @@
 <script lang="ts">
 	import {
 		ApiError,
+		getAuthSettingsApi,
 		getDaftarAnggotaApi,
 		hapusAnggotaApi,
 		tambahAnggotaApi,
 		ubahAnggotaApi,
-		type Anggota
+		updateAuthSettingsApi,
+		type Anggota,
+		type AuthSettingsPayload
 	} from '#lib/api.ts';
 	import { adalahAdmin, auth } from '#lib/auth.svelte.ts';
 	import AlertBanner from '#lib/components/AlertBanner.svelte';
@@ -27,6 +30,9 @@
 	let sedangMenghapus = $state<number | null>(null);
 	let pesanSukses = $state('');
 	let pesanGalat = $state('');
+
+	let authSettings = $state<AuthSettingsPayload | null>(null);
+	let sedangUbahSetting = $state(false);
 
 	let sedangEdit = $derived(idEdit !== null);
 	let totalAdmin = $derived(daftarAnggota.filter((a) => a.role === 'admin').length);
@@ -90,6 +96,34 @@
 		}
 	});
 
+	async function muatPengaturanAuth() {
+		if (!adalahAdmin()) return;
+		try {
+			authSettings = await getAuthSettingsApi();
+		} catch {
+			authSettings = null;
+		}
+	}
+
+	async function handleToggleEmailAuth() {
+		if (!authSettings) return;
+		pesanSukses = '';
+		pesanGalat = '';
+		sedangUbahSetting = true;
+		try {
+			const target = !authSettings.emailAuthEnabled;
+			authSettings = await updateAuthSettingsApi(target);
+			pesanSukses = target
+				? `Mode Email (${authSettings.senderAddress}) AKTIF: registrasi butuh OTP & reset password mandiri tersedia.`
+				: 'Mode Email NONAKTIF: anggota baru langsung aktif & reset password wajib via staf perpustakaan.';
+		} catch (err) {
+			pesanGalat =
+				err instanceof ApiError ? err.message : 'Gagal mengubah pengaturan autentikasi email.';
+		} finally {
+			sedangUbahSetting = false;
+		}
+	}
+
 	async function muatAnggota() {
 		if (!adalahAdmin()) {
 			memuat = false;
@@ -108,6 +142,7 @@
 
 	onMount(() => {
 		muatAnggota();
+		muatPengaturanAuth();
 	});
 
 	function mulaiEdit(anggota: Anggota) {
@@ -239,6 +274,45 @@
 				<div class="stat-value">{totalAnggotaBiasa}</div>
 			</div>
 		</div>
+
+		{#if authSettings}
+			<div class="card email-setting-card">
+				<div class="setting-header">
+					<div>
+						<h2>Pengaturan Autentikasi Email ({authSettings.senderAddress})</h2>
+						<p class="muted setting-desc">
+							{#if authSettings.emailAuthEnabled}
+								<strong>ON (Mandiri via Email):</strong> Pendaftaran baru wajib verifikasi OTP 6 digit &amp;
+								anggota dapat reset password sendiri melalui <code>{authSettings.senderAddress}</code>.
+							{:else}
+								<strong>OFF (Manual Staf):</strong> Pendaftaran baru langsung aktif tanpa OTP &amp; anggota
+								yang lupa password wajib datang ke meja staf perpustakaan.
+							{/if}
+						</p>
+						{#if !authSettings.emailConfigured}
+							<p class="setting-warn">
+								Kredensial <code>CF_ACCOUNT_ID</code> / <code>CF_EMAIL_API_TOKEN</code> belum diisi di
+								<code>.env</code> server — isi terlebih dahulu sebelum mengaktifkan mode ON.
+							</p>
+						{/if}
+					</div>
+					<button
+						type="button"
+						class="btn {authSettings.emailAuthEnabled ? 'btn-secondary' : ''}"
+						onclick={handleToggleEmailAuth}
+						disabled={sedangUbahSetting}
+					>
+						{#if sedangUbahSetting}
+							Menyimpan...
+						{:else if authSettings.emailAuthEnabled}
+							Matikan (Wajib via Staf)
+						{:else}
+							Aktifkan Mode Email
+						{/if}
+					</button>
+				</div>
+			</div>
+		{/if}
 
 		<AlertBanner jenis="sukses" pesan={pesanSukses} onTutup={() => (pesanSukses = '')} />
 		<AlertBanner jenis="galat" pesan={pesanGalat} onTutup={() => (pesanGalat = '')} />
@@ -465,5 +539,33 @@
 		margin-top: 1rem;
 		padding-top: 0.75rem;
 		border-top: 1px solid var(--border);
+	}
+
+	.email-setting-card {
+		margin-bottom: 1.25rem;
+	}
+
+	.setting-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+
+	.setting-header h2 {
+		margin: 0 0 0.35rem;
+		font-size: 1.05rem;
+	}
+
+	.setting-desc {
+		margin: 0;
+		max-width: 620px;
+	}
+
+	.setting-warn {
+		margin: 0.5rem 0 0;
+		font-size: 0.85rem;
+		color: #b45309;
 	}
 </style>

@@ -73,4 +73,10 @@ export const env = {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+  email: {
+    cfAccountId: (process.env.CF_ACCOUNT_ID ?? "").trim(),
+    cfApiToken: (process.env.CF_EMAIL_API_TOKEN ?? "").trim(),
+    fromAddress: (process.env.EMAIL_FROM ?? "noreply@drynfr.my.id").trim(),
+    fromName: (process.env.EMAIL_FROM_NAME ?? "PerpusPAW").trim(),
+  },
 };

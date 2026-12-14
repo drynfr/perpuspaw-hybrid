@@ -1,6 +1,12 @@
 import { browser } from '$app/env';
 import { goto } from '$app/navigation';
-import { loginApi, registerApi, type Anggota } from '#lib/api.ts';
+import {
+	loginApi,
+	registerApi,
+	type Anggota,
+	type AuthPayload,
+	type RegisterPayload
+} from '#lib/api.ts';
 
 // Baca sesi awal dari localStorage secara aman (hanya di browser)
 function bacaUserAwal(): Anggota | null {
@@ -35,8 +41,7 @@ export function adalahAdmin(): boolean {
 	return auth.user?.role === 'admin';
 }
 
-export async function login(email: string, password: string): Promise<Anggota> {
-	const hasil = await loginApi(email, password);
+export function simpanSesi(hasil: AuthPayload): Anggota {
 	auth.token = hasil.token;
 	auth.user = hasil.anggota;
 
@@ -48,7 +53,16 @@ export async function login(email: string, password: string): Promise<Anggota> {
 	return hasil.anggota;
 }
 
-export async function register(nama: string, email: string, password: string): Promise<Anggota> {
+export async function login(email: string, password: string): Promise<Anggota> {
+	const hasil = await loginApi(email, password);
+	return simpanSesi(hasil);
+}
+
+export async function register(
+	nama: string,
+	email: string,
+	password: string
+): Promise<RegisterPayload> {
 	return registerApi(nama, email, password);
 }
 
