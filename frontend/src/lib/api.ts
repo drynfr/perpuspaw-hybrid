@@ -30,6 +30,9 @@ export interface Peminjaman {
 	tanggalPinjam: string;
 	tanggalKembali: string | null;
 	status: 'dipinjam' | 'dikembalikan';
+	lokasiPinjam: string | null;
+	lokasiKembali: string | null;
+	buktiKembali: string | null;
 }
 
 export interface AuthPayload {
@@ -97,6 +100,11 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 	}
 
 	return isi.data;
+}
+
+// --- Endpoint Healthcheck ---
+export function cekHealthApi(): Promise<{ status: string; timestamp: string }> {
+	return request<{ status: string; timestamp: string }>('/health');
 }
 
 // --- Endpoint Auth ---
@@ -203,6 +211,7 @@ export function buatPeminjamanApi(data: {
 	anggotaId: number;
 	bukuId: number;
 	tanggalPinjam?: string;
+	lokasiPinjam?: string | null;
 }): Promise<Peminjaman> {
 	return request<Peminjaman>('/peminjaman', {
 		method: 'POST',
@@ -210,9 +219,16 @@ export function buatPeminjamanApi(data: {
 	});
 }
 
-export function kembalikanBukuApi(id: number, tanggalKembali?: string): Promise<Peminjaman> {
+export function kembalikanBukuApi(
+	id: number,
+	payload: {
+		tanggalKembali?: string;
+		lokasiKembali?: string | null;
+		buktiKembali?: string | null;
+	} = {}
+): Promise<Peminjaman> {
 	return request<Peminjaman>(`/peminjaman/${id}`, {
 		method: 'PUT',
-		body: JSON.stringify(tanggalKembali ? { tanggalKembali } : {})
+		body: JSON.stringify(payload)
 	});
 }

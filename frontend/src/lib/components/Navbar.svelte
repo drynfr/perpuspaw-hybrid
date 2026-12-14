@@ -47,6 +47,7 @@
 		background-color: #0f172a;
 		color: #f8fafc;
 		border-bottom: 1px solid #1e293b;
+		padding-top: env(safe-area-inset-top, 0px);
 	}
 
 	.navbar-inner {

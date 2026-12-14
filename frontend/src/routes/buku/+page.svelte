@@ -149,7 +149,11 @@
 	<div class="card-header">
 		<div>
 			<h1>Katalog Buku</h1>
-			<p class="muted">Kelola koleksi buku perpustakaan.</p>
+			<p class="muted">
+				{adalahAdmin()
+					? 'Kelola koleksi buku perpustakaan.'
+					: 'Jelajahi koleksi dan ketersediaan stok buku perpustakaan.'}
+			</p>
 		</div>
 		<button type="button" class="btn btn-secondary" onclick={muatBuku} disabled={memuat}>
 			{memuat ? 'Memuat...' : 'Muat Ulang'}
@@ -174,15 +178,17 @@
 	<AlertBanner jenis="sukses" pesan={pesanSukses} onTutup={() => (pesanSukses = '')} />
 	<AlertBanner jenis="galat" pesan={pesanGalat} onTutup={() => (pesanGalat = '')} />
 
-	<div bind:this={formWrapperEl}>
-		<BukuForm
-			{bukuEdit}
-			{sedangMengirim}
-			{sorotKey}
-			onSimpan={handleSimpanBuku}
-			onBatal={() => (bukuEdit = null)}
-		/>
-	</div>
+	{#if adalahAdmin()}
+		<div bind:this={formWrapperEl}>
+			<BukuForm
+				{bukuEdit}
+				{sedangMengirim}
+				{sorotKey}
+				onSimpan={handleSimpanBuku}
+				onBatal={() => (bukuEdit = null)}
+			/>
+		</div>
+	{/if}
 
 	<div class="card">
 		<div class="card-header">
@@ -231,29 +237,29 @@
 									</span>
 								</td>
 								<td>
-									<div class="dropdown-wrap">
-										<button
-											type="button"
-											class="btn btn-secondary btn-sm"
-											aria-expanded={menuTerbukaId === buku.id}
-											onclick={(e) => toggleMenuAksi(e, buku.id)}
-										>
-											Aksi ▾
-										</button>
-										{#if menuTerbukaId === buku.id}
-											<div class="dropdown-menu" role="menu">
-												<a href="/buku/{buku.id}" class="dropdown-item" role="menuitem">
-													Detail
-												</a>
-												<button
-													type="button"
-													class="dropdown-item"
-													role="menuitem"
-													onclick={() => mulaiEdit(buku)}
-												>
-													Ubah
-												</button>
-												{#if adalahAdmin()}
+									{#if adalahAdmin()}
+										<div class="dropdown-wrap">
+											<button
+												type="button"
+												class="btn btn-secondary btn-sm"
+												aria-expanded={menuTerbukaId === buku.id}
+												onclick={(e) => toggleMenuAksi(e, buku.id)}
+											>
+												Aksi ▾
+											</button>
+											{#if menuTerbukaId === buku.id}
+												<div class="dropdown-menu" role="menu">
+													<a href="/buku/{buku.id}" class="dropdown-item" role="menuitem">
+														Detail
+													</a>
+													<button
+														type="button"
+														class="dropdown-item"
+														role="menuitem"
+														onclick={() => mulaiEdit(buku)}
+													>
+														Ubah
+													</button>
 													<button
 														type="button"
 														class="dropdown-item dropdown-danger"
@@ -266,10 +272,12 @@
 													>
 														{sedangMenghapus === buku.id ? 'Menghapus...' : 'Hapus'}
 													</button>
-												{/if}
-											</div>
-										{/if}
-									</div>
+												</div>
+											{/if}
+										</div>
+									{:else}
+										<a href="/buku/{buku.id}" class="btn btn-secondary btn-sm">Detail</a>
+									{/if}
 								</td>
 							</tr>
 						{/each}
