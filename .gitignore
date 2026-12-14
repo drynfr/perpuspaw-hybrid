@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build outputs & caches
+.svelte-kit/
+build/
+dist/
+.DS_Store
+*.log
+
+# Capacitor & Android build artifacts
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+*.jks
+*.keystore
