@@ -186,8 +186,8 @@
 		}
 		50% {
 			border-color: var(--primary);
-			box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
-			background-color: #eff6ff;
+			box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.28);
+			background-color: var(--surface-tint);
 		}
 	}
 </style>

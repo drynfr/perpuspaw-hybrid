@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		ApiError,
 		buatPeminjamanApi,
@@ -12,6 +13,7 @@
 	} from '#lib/api.ts';
 	import { adalahAdmin, auth } from '#lib/auth.svelte.ts';
 	import AlertBanner from '#lib/components/AlertBanner.svelte';
+	import MapPreview from '#lib/components/MapPreview.svelte';
 	import {
 		ambilFotoBuktiRak,
 		ambilKoordinatGps,
@@ -19,7 +21,7 @@
 		estimasiUkuranKb
 	} from '#lib/native.ts';
 	import { validasiPeminjaman } from '#lib/validators.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 
 	let daftarPeminjaman = $state<Peminjaman[]>([]);
 	let daftarBuku = $state<Buku[]>([]);
@@ -36,8 +38,10 @@
 	let galatGpsPinjam = $state('');
 	let galatForm = $state<string[]>([]);
 	let sedangMengirim = $state(false);
+	let formPinjamEl = $state<HTMLDivElement | null>(null);
 
-	// State panel/modal konfirmasi pengembalian buku (GPS + Kamera Belakang)
+	// State native <dialog> konfirmasi pengembalian buku (GPS + Kamera Belakang)
+	let dialogKembaliEl = $state<HTMLDialogElement | null>(null);
 	let targetKembali = $state<Peminjaman | null>(null);
 	let lokasiKembali = $state('');
 	let buktiKembali = $state('');
@@ -46,7 +50,8 @@
 	let galatModalKembali = $state('');
 	let sedangMengembalikan = $state(false);
 
-	// State modal lihat bukti foto pengembalian pada tabel
+	// State native <dialog> lihat detail lokasi & bukti foto
+	let dialogBuktiEl = $state<HTMLDialogElement | null>(null);
 	let transaksiLihatBukti = $state<Peminjaman | null>(null);
 
 	let pesanSukses = $state('');
@@ -61,6 +66,41 @@
 	);
 	let bukuTersedia = $derived(daftarBuku.filter((b) => b.stok > 0));
 	let ukuranFotoKb = $derived(buktiKembali ? estimasiUkuranKb(buktiKembali) : 0);
+
+	// Fallback light-dismiss klik luar dialog untuk browser tanpa HTMLDialogElement.closedBy (Modern Web Guidance)
+	function pasangLightDismissFallback(dialog: HTMLDialogElement, onTutup: () => void) {
+		if ('closedBy' in HTMLDialogElement.prototype) return () => {};
+		let ditekanLuar = false;
+		const diluar = (e: PointerEvent) => {
+			const r = dialog.getBoundingClientRect();
+			return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+		};
+		const onDown = (e: PointerEvent) => {
+			ditekanLuar = diluar(e);
+		};
+		const onUp = (e: PointerEvent) => {
+			if (ditekanLuar && diluar(e)) {
+				onTutup();
+			}
+			ditekanLuar = false;
+		};
+		dialog.addEventListener('pointerdown', onDown);
+		dialog.addEventListener('pointerup', onUp);
+		return () => {
+			dialog.removeEventListener('pointerdown', onDown);
+			dialog.removeEventListener('pointerup', onUp);
+		};
+	}
+
+	$effect(() => {
+		if (!dialogKembaliEl) return;
+		return pasangLightDismissFallback(dialogKembaliEl, tutupModalKembalikan);
+	});
+
+	$effect(() => {
+		if (!dialogBuktiEl) return;
+		return pasangLightDismissFallback(dialogBuktiEl, tutupModalBukti);
+	});
 
 	async function muatSemuaData() {
 		memuat = true;
@@ -94,8 +134,21 @@
 		}
 	}
 
-	onMount(() => {
-		muatSemuaData();
+	onMount(async () => {
+		await muatSemuaData();
+
+		// Pre-select buku bila dibuka melalui tombol "Pinjam Buku" dari Katalog atau Detail Buku
+		const paramBukuId = Number(page.url.searchParams.get('bukuId'));
+		if (Number.isInteger(paramBukuId) && paramBukuId > 0) {
+			const cocok = daftarBuku.find((b) => b.id === paramBukuId && b.stok > 0);
+			if (cocok) {
+				bukuId = cocok.id;
+				if (!adalahAdmin() && auth.user) {
+					anggotaId = auth.user.id;
+				}
+				formPinjamEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		}
 	});
 
 	async function handleAmbilGpsPinjam() {
@@ -142,19 +195,41 @@
 		}
 	}
 
-	function bukaModalKembalikan(item: Peminjaman) {
+	async function bukaModalKembalikan(item: Peminjaman) {
 		targetKembali = item;
+		lokasiKembali = '';
+		buktiKembali = '';
+		galatModalKembali = '';
+		await tick();
+		if (dialogKembaliEl && !dialogKembaliEl.open) {
+			dialogKembaliEl.showModal();
+		}
+	}
+
+	function tutupModalKembalikan() {
+		if (sedangMengembalikan) return;
+		if (dialogKembaliEl?.open) {
+			dialogKembaliEl.close();
+		}
+		targetKembali = null;
 		lokasiKembali = '';
 		buktiKembali = '';
 		galatModalKembali = '';
 	}
 
-	function tutupModalKembalikan() {
-		if (sedangMengembalikan) return;
-		targetKembali = null;
-		lokasiKembali = '';
-		buktiKembali = '';
-		galatModalKembali = '';
+	async function bukaModalBukti(item: Peminjaman) {
+		transaksiLihatBukti = item;
+		await tick();
+		if (dialogBuktiEl && !dialogBuktiEl.open) {
+			dialogBuktiEl.showModal();
+		}
+	}
+
+	function tutupModalBukti() {
+		if (dialogBuktiEl?.open) {
+			dialogBuktiEl.close();
+		}
+		transaksiLihatBukti = null;
 	}
 
 	async function handleAmbilGpsKembali() {
@@ -202,6 +277,9 @@
 			daftarBuku = daftarBuku.map((b) =>
 				b.id === diperbarui.buku.id ? diperbarui.buku : b
 			);
+			if (dialogKembaliEl?.open) {
+				dialogKembaliEl.close();
+			}
 			targetKembali = null;
 			lokasiKembali = '';
 			buktiKembali = '';
@@ -254,7 +332,7 @@
 	<AlertBanner jenis="sukses" pesan={pesanSukses} onTutup={() => (pesanSukses = '')} />
 	<AlertBanner jenis="galat" pesan={pesanGalat} onTutup={() => (pesanGalat = '')} />
 
-	<div class="card">
+	<div class="card" bind:this={formPinjamEl}>
 		<h2>Buat Peminjaman Baru</h2>
 
 		<AlertBanner jenis="galat" daftarGalat={galatForm} onTutup={() => (galatForm = [])} />
@@ -316,21 +394,11 @@
 				</div>
 
 				{#if lokasiPinjam}
-					<div class="info-koordinat">
-						<span class="badge badge-info">GPS: {lokasiPinjam}</span>
-						<a
-							href={buatTautanGoogleMaps(lokasiPinjam)}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="tautan-peta"
-						>
-							Buka di Google Maps ↗
-						</a>
-					</div>
+					<MapPreview koordinat={lokasiPinjam} label="GPS Pinjam" tinggi={200} />
 				{/if}
 			</div>
 
-			<button type="submit" class="btn" disabled={sedangMengirim || memuat}>
+			<button type="submit" class="btn btn-dark" disabled={sedangMengirim || memuat}>
 				{sedangMengirim ? 'Memproses...' : 'Pinjam Buku'}
 			</button>
 		</form>
@@ -346,14 +414,20 @@
 		{:else if daftarPeminjaman.length === 0}
 			<p class="muted">Belum ada transaksi peminjaman.</p>
 		{:else}
-			<div class="table-wrap">
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div
+				class="table-wrap table-responsive"
+				tabindex="0"
+				role="region"
+				aria-label="Daftar transaksi peminjaman"
+			>
 				<table>
 					<thead>
 						<tr>
 							<th>ID</th>
 							<th>Peminjam</th>
 							<th>Buku</th>
-							<th>Tgl Pinjam / Kembali</th>
+							<th>Tanggal</th>
 							<th>Lokasi &amp; Bukti</th>
 							<th>Status</th>
 							<th>Aksi</th>
@@ -362,18 +436,22 @@
 					<tbody>
 						{#each daftarPeminjaman as item (item.id)}
 							<tr>
-								<td>{item.id}</td>
-								<td>{item.anggota.nama}</td>
-								<td>
-									<strong>{item.buku.judul}</strong>
-									<div class="muted">Stok saat ini: {item.buku.stok}</div>
+								<td data-label="ID"><span class="cell-val">#{item.id}</span></td>
+								<td data-label="Peminjam"><span class="cell-val">{item.anggota.nama}</span></td>
+								<td data-label="Buku">
+									<div class="cell-val">
+										<strong>{item.buku.judul}</strong>
+										<div class="muted">Stok saat ini: {item.buku.stok}</div>
+									</div>
 								</td>
-								<td>
-									<div>Pinjam: {formatTanggal(item.tanggalPinjam)}</div>
-									<div class="muted">Kembali: {formatTanggal(item.tanggalKembali)}</div>
+								<td data-label="Tanggal">
+									<div class="cell-val">
+										<div>Pinjam: {formatTanggal(item.tanggalPinjam)}</div>
+										<div class="muted">Kembali: {formatTanggal(item.tanggalKembali)}</div>
+									</div>
 								</td>
-								<td>
-									<div class="meta-native">
+								<td data-label="Lokasi & Bukti">
+									<div class="meta-native cell-val">
 										{#if item.lokasiPinjam}
 											<a
 												href={buatTautanGoogleMaps(item.lokasiPinjam)}
@@ -400,7 +478,7 @@
 											<button
 												type="button"
 												class="tombol-thumb"
-												onclick={() => (transaksiLihatBukti = item)}
+												onclick={() => bukaModalBukti(item)}
 												title="Lihat foto bukti pengembalian di rak"
 											>
 												<img
@@ -410,13 +488,21 @@
 												/>
 												<span>Bukti Rak</span>
 											</button>
+										{:else if item.lokasiPinjam || item.lokasiKembali}
+											<button
+												type="button"
+												class="btn btn-secondary btn-sm"
+												onclick={() => bukaModalBukti(item)}
+											>
+												Detail Peta
+											</button>
 										{/if}
 										{#if !item.lokasiPinjam && !item.lokasiKembali && !item.buktiKembali}
 											<span class="muted">-</span>
 										{/if}
 									</div>
 								</td>
-								<td>
+								<td data-label="Status">
 									<span
 										class="badge {item.status === 'dipinjam'
 											? 'badge-peringatan'
@@ -425,7 +511,7 @@
 										{item.status}
 									</span>
 								</td>
-								<td>
+								<td data-label="Aksi">
 									{#if item.status === 'dipinjam'}
 										<button
 											type="button"
@@ -447,17 +533,28 @@
 	</div>
 </section>
 
-{#if targetKembali}
-	<div
-		class="modal-backdrop"
-		role="presentation"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) tutupModalKembalikan();
-		}}
-	>
-		<div class="modal-kartu" role="dialog" aria-modal="true" aria-labelledby="judul-modal-kembali">
+<!-- Native <dialog> Konfirmasi Pengembalian Buku (Modern Web Guidance) -->
+<dialog
+	bind:this={dialogKembaliEl}
+	class="modal-native"
+	aria-labelledby="judul-modal-kembali"
+	{...({ closedby: 'any' } as Record<string, string>)}
+	oncancel={(e) => {
+		if (sedangMengembalikan) e.preventDefault();
+	}}
+	onclose={() => {
+		if (!sedangMengembalikan) {
+			targetKembali = null;
+			lokasiKembali = '';
+			buktiKembali = '';
+			galatModalKembali = '';
+		}
+	}}
+>
+	{#if targetKembali}
+		<div class="modal-body">
 			<div class="card-header">
-				<h2 id="judul-modal-kembali">Konfirmasi Pengembalian Buku</h2>
+				<h1 id="judul-modal-kembali" class="modal-title">Konfirmasi Pengembalian Buku</h1>
 				<button
 					type="button"
 					class="btn btn-secondary btn-sm"
@@ -496,17 +593,7 @@
 				</div>
 
 				{#if lokasiKembali}
-					<div class="info-koordinat">
-						<span class="badge badge-sukses">GPS: {lokasiKembali}</span>
-						<a
-							href={buatTautanGoogleMaps(lokasiKembali)}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="tautan-peta"
-						>
-							Buka di Google Maps ↗
-						</a>
-					</div>
+					<MapPreview koordinat={lokasiKembali} label="GPS Kembali" tinggi={200} />
 				{/if}
 			</div>
 
@@ -561,7 +648,7 @@
 				</button>
 				<button
 					type="button"
-					class="btn"
+					class="btn btn-dark"
 					onclick={handleKonfirmasiKembalikan}
 					disabled={sedangMengembalikan || mengambilGpsKembali || mengambilFotoKembali}
 				>
@@ -569,66 +656,69 @@
 				</button>
 			</div>
 		</div>
-	</div>
-{/if}
+	{/if}
+</dialog>
 
-{#if transaksiLihatBukti && transaksiLihatBukti.buktiKembali}
-	<div
-		class="modal-backdrop"
-		role="presentation"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) transaksiLihatBukti = null;
-		}}
-	>
-		<div class="modal-kartu" role="dialog" aria-modal="true" aria-labelledby="judul-modal-bukti">
+<!-- Native <dialog> Detail Bukti Foto & Peta Lokasi Transaksi -->
+<dialog
+	bind:this={dialogBuktiEl}
+	class="modal-native"
+	aria-labelledby="judul-modal-bukti"
+	{...({ closedby: 'any' } as Record<string, string>)}
+	onclose={() => {
+		transaksiLihatBukti = null;
+	}}
+>
+	{#if transaksiLihatBukti}
+		<div class="modal-body">
 			<div class="card-header">
-				<h2 id="judul-modal-bukti">Bukti Pengembalian Buku #{transaksiLihatBukti.id}</h2>
-				<button
-					type="button"
-					class="btn btn-secondary btn-sm"
-					onclick={() => (transaksiLihatBukti = null)}
-				>
+				<h1 id="judul-modal-bukti" class="modal-title">
+					Detail Transaksi #{transaksiLihatBukti.id}
+				</h1>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={tutupModalBukti}>
 					Tutup
 				</button>
 			</div>
 
 			<p class="ringkasan-kembali">
-				<strong>{transaksiLihatBukti.buku.judul}</strong> — dikembalikan oleh
-				<strong>{transaksiLihatBukti.anggota.nama}</strong> pada
-				{formatTanggal(transaksiLihatBukti.tanggalKembali)}.
+				<strong>{transaksiLihatBukti.buku.judul}</strong> — peminjam
+				<strong>{transaksiLihatBukti.anggota.nama}</strong>.
 			</p>
 
-			{#if transaksiLihatBukti.lokasiKembali}
-				<div class="info-koordinat" style="margin-bottom: 0.75rem;">
-					<span class="badge badge-sukses">GPS Kembali: {transaksiLihatBukti.lokasiKembali}</span>
-					<a
-						href={buatTautanGoogleMaps(transaksiLihatBukti.lokasiKembali)}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="tautan-peta"
-					>
-						Buka di Google Maps ↗
-					</a>
-				</div>
+			{#if transaksiLihatBukti.lokasiPinjam}
+				<MapPreview koordinat={transaksiLihatBukti.lokasiPinjam} label="GPS Pinjam" tinggi={200} />
 			{/if}
 
-			<div class="preview-bungkus">
-				<img
-					src={transaksiLihatBukti.buktiKembali}
-					alt="Foto bukti pengembalian buku {transaksiLihatBukti.buku.judul}"
-					class="preview-gambar-penuh"
+			{#if transaksiLihatBukti.lokasiKembali}
+				<MapPreview
+					koordinat={transaksiLihatBukti.lokasiKembali}
+					label="GPS Kembali"
+					tinggi={200}
 				/>
-			</div>
+			{/if}
+
+			{#if transaksiLihatBukti.buktiKembali}
+				<div class="preview-bungkus">
+					<img
+						src={transaksiLihatBukti.buktiKembali}
+						alt="Foto bukti pengembalian buku {transaksiLihatBukti.buku.judul}"
+						class="preview-gambar-penuh"
+					/>
+					<div class="muted" style="margin-top: 0.35rem;">
+						Foto bukti pengembalian di rak ({formatTanggal(transaksiLihatBukti.tanggalKembali)})
+					</div>
+				</div>
+			{/if}
 		</div>
-	</div>
-{/if}
+	{/if}
+</dialog>
 
 <style>
 	.panel-native {
-		background: #f8fafc;
+		background: var(--bg-subtle);
 		border: 1px solid var(--border);
-		border-radius: 6px;
-		padding: 0.85rem;
+		border-radius: 10px;
+		padding: 0.9rem;
 		margin-bottom: 0.95rem;
 	}
 
@@ -644,19 +734,7 @@
 		font-weight: 600;
 		font-size: 0.9rem;
 		display: block;
-	}
-
-	.info-koordinat {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		flex-wrap: wrap;
-		margin-top: 0.6rem;
-	}
-
-	.tautan-peta {
-		font-size: 0.85rem;
-		font-weight: 600;
+		color: var(--ink-hero);
 	}
 
 	.meta-native {
@@ -678,66 +756,42 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
-		background: #f1f5f9;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		padding: 0.18rem 0.45rem;
-		font-size: 0.78rem;
+		background: var(--surface-tint);
+		border: 1px solid #c7d2fe;
+		border-radius: 8px;
+		padding: 0.22rem 0.55rem;
+		font-size: 0.8rem;
 		font-weight: 600;
-		color: var(--text);
+		color: var(--ink-hero);
 		cursor: pointer;
 	}
 
 	.tombol-thumb:hover {
-		background: #e2e8f0;
+		background: #e0e7ff;
 	}
 
 	.thumb-mini {
-		width: 24px;
-		height: 24px;
+		width: 26px;
+		height: 26px;
 		object-fit: cover;
 		border-radius: 4px;
-	}
-
-	.modal-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgba(15, 23, 42, 0.55);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 1rem;
-		z-index: 50;
-		overflow-y: auto;
-	}
-
-	.modal-kartu {
-		background: var(--surface);
-		border-radius: var(--radius);
-		border: 1px solid var(--border);
-		width: 100%;
-		max-width: 540px;
-		max-height: 90vh;
-		overflow-y: auto;
-		padding: 1.25rem;
-		box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22);
 	}
 
 	.ringkasan-kembali {
 		margin-top: 0;
 		margin-bottom: 0.9rem;
-		font-size: 0.93rem;
+		font-size: 0.94rem;
 	}
 
 	.preview-bungkus {
-		margin-top: 0.75rem;
+		margin-top: 0.85rem;
 		text-align: center;
 	}
 
 	.preview-gambar {
 		max-width: 100%;
 		max-height: 220px;
-		border-radius: 6px;
+		border-radius: 8px;
 		border: 1px solid var(--border);
 		object-fit: contain;
 		background: #0f172a;
@@ -745,8 +799,8 @@
 
 	.preview-gambar-penuh {
 		max-width: 100%;
-		max-height: 60vh;
-		border-radius: 6px;
+		max-height: 55vh;
+		border-radius: 8px;
 		border: 1px solid var(--border);
 		object-fit: contain;
 		background: #0f172a;
@@ -757,5 +811,6 @@
 		justify-content: flex-end;
 		gap: 0.5rem;
 		margin-top: 1rem;
+		flex-wrap: wrap;
 	}
 </style>

@@ -9,5 +9,9 @@ export const variables = defineEnvVars({
 	PUBLIC_APK_URL: {
 		public: true,
 		schema: (value) => value ?? '/PerpusPAW_Tugas5.apk'
+	},
+	PUBLIC_GOOGLE_MAPS_API_KEY: {
+		public: true,
+		schema: (value) => value ?? ''
 	}
 });

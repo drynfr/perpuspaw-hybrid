@@ -36,7 +36,6 @@
 	let formCardEl = $state<HTMLDivElement | null>(null);
 	let sorotKey = $state(0);
 	let sedangSorot = $state(false);
-	let menuTerbukaId = $state<number | null>(null);
 
 	const PER_HALAMAN = 10;
 	let halamanSaatIni = $state(1);
@@ -118,14 +117,8 @@
 		password = '';
 		role = anggota.role;
 		galatForm = [];
-		menuTerbukaId = null;
 		sorotKey += 1;
 		formCardEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-	}
-
-	function toggleMenuAksi(event: MouseEvent, id: number) {
-		event.stopPropagation();
-		menuTerbukaId = menuTerbukaId === id ? null : id;
 	}
 
 	function resetForm() {
@@ -211,8 +204,6 @@
 		}
 	}
 </script>
-
-<svelte:window onclick={() => (menuTerbukaId = null)} />
 
 <section>
 	<div class="card-header">
@@ -346,7 +337,8 @@
 						: 'Belum ada data anggota.'}
 				</p>
 			{:else}
-				<div class="table-wrap" class:ruang-dropdown={menuTerbukaId !== null}>
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="table-wrap table-responsive" tabindex="0" role="region" aria-label="Tabel daftar anggota">
 					<table>
 						<thead>
 							<tr>
@@ -360,48 +352,31 @@
 						<tbody>
 							{#each anggotaHalamanIni as item (item.id)}
 								<tr>
-									<td>{item.id}</td>
-									<td><strong>{item.nama}</strong></td>
-									<td>{item.email}</td>
-									<td>
+									<td data-label="ID"><span class="cell-val">#{item.id}</span></td>
+									<td data-label="Nama"><strong class="cell-val">{item.nama}</strong></td>
+									<td data-label="Email"><span class="cell-val">{item.email}</span></td>
+									<td data-label="Role">
 										<span class="badge {item.role === 'admin' ? 'badge-info' : 'badge-netral'}">
 											{item.role}
 										</span>
 									</td>
-									<td>
-										<div class="dropdown-wrap">
+									<td data-label="Aksi">
+										<div class="aksi-grup">
 											<button
 												type="button"
 												class="btn btn-secondary btn-sm"
-												aria-expanded={menuTerbukaId === item.id}
-												onclick={(e) => toggleMenuAksi(e, item.id)}
+												onclick={() => mulaiEdit(item)}
 											>
-												Aksi ▾
+												Ubah
 											</button>
-											{#if menuTerbukaId === item.id}
-												<div class="dropdown-menu" role="menu">
-													<button
-														type="button"
-														class="dropdown-item"
-														role="menuitem"
-														onclick={() => mulaiEdit(item)}
-													>
-														Ubah
-													</button>
-													<button
-														type="button"
-														class="dropdown-item dropdown-danger"
-														role="menuitem"
-														disabled={sedangMenghapus === item.id || item.id === auth.user?.id}
-														onclick={() => {
-															menuTerbukaId = null;
-															handleHapus(item);
-														}}
-													>
-														{sedangMenghapus === item.id ? 'Menghapus...' : 'Hapus'}
-													</button>
-												</div>
-											{/if}
+											<button
+												type="button"
+												class="btn btn-danger btn-sm"
+												disabled={sedangMenghapus === item.id || item.id === auth.user?.id}
+												onclick={() => handleHapus(item)}
+											>
+												{sedangMenghapus === item.id ? 'Menghapus...' : 'Hapus'}
+											</button>
 										</div>
 									</td>
 								</tr>
@@ -463,61 +438,6 @@
 		font-size: 0.92rem;
 	}
 
-	.ruang-dropdown {
-		padding-bottom: 5.5rem;
-	}
-
-	.dropdown-wrap {
-		position: relative;
-		display: inline-block;
-	}
-
-	.dropdown-menu {
-		position: absolute;
-		right: 0;
-		top: calc(100% + 4px);
-		min-width: 120px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
-		z-index: 20;
-		display: flex;
-		flex-direction: column;
-		padding: 0.25rem;
-	}
-
-	.dropdown-item {
-		display: block;
-		width: 100%;
-		text-align: left;
-		background: none;
-		border: none;
-		padding: 0.45rem 0.65rem;
-		border-radius: 4px;
-		font-size: 0.85rem;
-		font-weight: 500;
-		color: var(--text);
-		cursor: pointer;
-	}
-
-	.dropdown-item:hover:not(:disabled) {
-		background-color: #f1f5f9;
-	}
-
-	.dropdown-item:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.dropdown-danger {
-		color: var(--danger);
-	}
-
-	.dropdown-danger:hover:not(:disabled) {
-		background-color: #fee2e2;
-	}
-
 	.sorot-kedip {
 		animation: kedip-sorot 0.5s ease-in-out 3;
 	}
@@ -531,8 +451,8 @@
 		}
 		50% {
 			border-color: var(--primary);
-			box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
-			background-color: #eff6ff;
+			box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.28);
+			background-color: var(--surface-tint);
 		}
 	}
 

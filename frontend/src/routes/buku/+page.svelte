@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		ApiError,
 		getDaftarBukuApi,
@@ -9,6 +10,7 @@
 	} from '#lib/api.ts';
 	import { adalahAdmin } from '#lib/auth.svelte.ts';
 	import AlertBanner from '#lib/components/AlertBanner.svelte';
+	import BookCover from '#lib/components/BookCover.svelte';
 	import BukuForm from '#lib/components/BukuForm.svelte';
 	import { onMount } from 'svelte';
 
@@ -17,6 +19,7 @@
 	let galatDaftar = $state('');
 
 	let kataKunci = $state('');
+	let modeTampilan = $state<'kartu' | 'tabel'>('kartu');
 	let bukuEdit = $state<Buku | null>(null);
 	let sedangMengirim = $state(false);
 	let sedangMenghapus = $state<number | null>(null);
@@ -26,9 +29,8 @@
 
 	let formWrapperEl = $state<HTMLDivElement | null>(null);
 	let sorotKey = $state(0);
-	let menuTerbukaId = $state<number | null>(null);
 
-	const PER_HALAMAN = 10;
+	const PER_HALAMAN = 12;
 	let halamanSaatIni = $state(1);
 
 	// Reaktivitas $derived untuk pencarian instan dan ringkasan statistik
@@ -47,7 +49,6 @@
 	let totalStok = $derived(daftarBuku.reduce((jumlah, b) => jumlah + b.stok, 0));
 	let jumlahTampil = $derived(bukuTersaring.length);
 
-	// Pagination 10 buku per halaman
 	let totalHalaman = $derived(Math.max(1, Math.ceil(bukuTersaring.length / PER_HALAMAN)));
 	let bukuHalamanIni = $derived.by(() => {
 		const mulai = (halamanSaatIni - 1) * PER_HALAMAN;
@@ -63,7 +64,6 @@
 		halamanSaatIni = 1;
 	});
 
-	// Pastikan halaman saat ini tidak melebihi total halaman (mis. setelah hapus data)
 	$effect(() => {
 		if (halamanSaatIni > totalHalaman) {
 			halamanSaatIni = totalHalaman;
@@ -72,14 +72,8 @@
 
 	function mulaiEdit(buku: Buku) {
 		bukuEdit = buku;
-		menuTerbukaId = null;
 		sorotKey += 1;
 		formWrapperEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-	}
-
-	function toggleMenuAksi(event: MouseEvent, id: number) {
-		event.stopPropagation();
-		menuTerbukaId = menuTerbukaId === id ? null : id;
 	}
 
 	async function muatBuku() {
@@ -95,10 +89,19 @@
 	}
 
 	onMount(() => {
+		const qAwal = page.url.searchParams.get('q');
+		if (qAwal) {
+			kataKunci = qAwal;
+		}
 		muatBuku();
 	});
 
-	async function handleSimpanBuku(data: { judul: string; penulis: string; isbn: string; stok: number }) {
+	async function handleSimpanBuku(data: {
+		judul: string;
+		penulis: string;
+		isbn: string;
+		stok: number;
+	}) {
 		pesanSukses = '';
 		pesanGalat = '';
 		sedangMengirim = true;
@@ -143,16 +146,14 @@
 	}
 </script>
 
-<svelte:window onclick={() => (menuTerbukaId = null)} />
-
 <section>
 	<div class="card-header">
 		<div>
 			<h1>Katalog Buku</h1>
 			<p class="muted">
 				{adalahAdmin()
-					? 'Kelola koleksi buku perpustakaan.'
-					: 'Jelajahi koleksi dan ketersediaan stok buku perpustakaan.'}
+					? 'Kelola inventaris koleksi buku perpustakaan.'
+					: 'Jelajahi koleksi buku dan pinjam langsung dari katalog.'}
 			</p>
 		</div>
 		<button type="button" class="btn btn-secondary" onclick={muatBuku} disabled={memuat}>
@@ -193,13 +194,33 @@
 	<div class="card">
 		<div class="card-header">
 			<h2>Daftar Buku</h2>
-			<div class="cari-box">
-				<input
-					type="search"
-					placeholder="Cari judul, penulis, atau ISBN..."
-					bind:value={kataKunci}
-					aria-label="Cari buku"
-				/>
+			<div class="toolbar-katalog">
+				<div class="cari-box">
+					<input
+						type="search"
+						placeholder="Cari judul, penulis, atau ISBN..."
+						bind:value={kataKunci}
+						aria-label="Cari buku"
+					/>
+				</div>
+				{#if adalahAdmin()}
+					<div class="aksi-grup" role="group" aria-label="Pilih mode tampilan">
+						<button
+							type="button"
+							class="btn btn-sm {modeTampilan === 'kartu' ? '' : 'btn-secondary'}"
+							onclick={() => (modeTampilan = 'kartu')}
+						>
+							Kartu
+						</button>
+						<button
+							type="button"
+							class="btn btn-sm {modeTampilan === 'tabel' ? '' : 'btn-secondary'}"
+							onclick={() => (modeTampilan = 'tabel')}
+						>
+							Tabel
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 
@@ -211,8 +232,51 @@
 			<p class="muted">
 				{kataKunci.trim() ? 'Tidak ada buku yang cocok dengan kata kunci.' : 'Belum ada data buku.'}
 			</p>
+		{:else if modeTampilan === 'kartu' || !adalahAdmin()}
+			<div class="katalog-grid">
+				{#each bukuHalamanIni as buku (buku.id)}
+					<article class="buku-kartu">
+						<BookCover id={buku.id} judul={buku.judul} penulis={buku.penulis} stok={buku.stok} />
+						<div class="buku-kartu-isi">
+							<h3>{buku.judul}</h3>
+							<p class="penulis-teks">{buku.penulis}</p>
+							<p class="isbn-teks">ISBN: <code>{buku.isbn}</code></p>
+						</div>
+						<div class="buku-kartu-aksi">
+							{#if buku.stok > 0}
+								<a href="/peminjaman?bukuId={buku.id}" class="btn btn-dark btn-sm aksi-utama">
+									Pinjam Buku
+								</a>
+							{:else}
+								<button type="button" class="btn btn-secondary btn-sm aksi-utama" disabled>
+									Stok Habis
+								</button>
+							{/if}
+							<a href="/buku/{buku.id}" class="btn btn-secondary btn-sm">Detail</a>
+							{#if adalahAdmin()}
+								<button
+									type="button"
+									class="btn btn-secondary btn-sm"
+									onclick={() => mulaiEdit(buku)}
+								>
+									Ubah
+								</button>
+								<button
+									type="button"
+									class="btn btn-danger btn-sm"
+									disabled={sedangMenghapus === buku.id}
+									onclick={() => handleHapusBuku(buku)}
+								>
+									{sedangMenghapus === buku.id ? '...' : 'Hapus'}
+								</button>
+							{/if}
+						</div>
+					</article>
+				{/each}
+			</div>
 		{:else}
-			<div class="table-wrap" class:ruang-dropdown={menuTerbukaId !== null}>
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div class="table-wrap table-responsive" tabindex="0" role="region" aria-label="Tabel daftar buku">
 				<table>
 					<thead>
 						<tr>
@@ -227,171 +291,151 @@
 					<tbody>
 						{#each bukuHalamanIni as buku (buku.id)}
 							<tr>
-								<td>{buku.id}</td>
-								<td><strong>{buku.judul}</strong></td>
-								<td>{buku.penulis}</td>
-								<td><code>{buku.isbn}</code></td>
-								<td>
+								<td data-label="ID"><span class="cell-val">{buku.id}</span></td>
+								<td data-label="Judul"><strong class="cell-val">{buku.judul}</strong></td>
+								<td data-label="Penulis"><span class="cell-val">{buku.penulis}</span></td>
+								<td data-label="ISBN"><code class="cell-val">{buku.isbn}</code></td>
+								<td data-label="Stok">
 									<span class="badge {buku.stok > 0 ? 'badge-sukses' : 'badge-peringatan'}">
 										{buku.stok}
 									</span>
 								</td>
-								<td>
-									{#if adalahAdmin()}
-										<div class="dropdown-wrap">
-											<button
-												type="button"
-												class="btn btn-secondary btn-sm"
-												aria-expanded={menuTerbukaId === buku.id}
-												onclick={(e) => toggleMenuAksi(e, buku.id)}
-											>
-												Aksi ▾
-											</button>
-											{#if menuTerbukaId === buku.id}
-												<div class="dropdown-menu" role="menu">
-													<a href="/buku/{buku.id}" class="dropdown-item" role="menuitem">
-														Detail
-													</a>
-													<button
-														type="button"
-														class="dropdown-item"
-														role="menuitem"
-														onclick={() => mulaiEdit(buku)}
-													>
-														Ubah
-													</button>
-													<button
-														type="button"
-														class="dropdown-item dropdown-danger"
-														role="menuitem"
-														disabled={sedangMenghapus === buku.id}
-														onclick={() => {
-															menuTerbukaId = null;
-															handleHapusBuku(buku);
-														}}
-													>
-														{sedangMenghapus === buku.id ? 'Menghapus...' : 'Hapus'}
-													</button>
-												</div>
-											{/if}
-										</div>
-									{:else}
+								<td data-label="Aksi">
+									<div class="aksi-grup">
 										<a href="/buku/{buku.id}" class="btn btn-secondary btn-sm">Detail</a>
-									{/if}
+										<button
+											type="button"
+											class="btn btn-secondary btn-sm"
+											onclick={() => mulaiEdit(buku)}
+										>
+											Ubah
+										</button>
+										<button
+											type="button"
+											class="btn btn-danger btn-sm"
+											disabled={sedangMenghapus === buku.id}
+											onclick={() => handleHapusBuku(buku)}
+										>
+											{sedangMenghapus === buku.id ? 'Menghapus...' : 'Hapus'}
+										</button>
+									</div>
 								</td>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
 			</div>
+		{/if}
 
-			{#if totalHalaman > 1}
-				<div class="pagination">
-					<span class="muted">
-						Halaman {halamanSaatIni} dari {totalHalaman} ({bukuTersaring.length} buku)
-					</span>
-					<div class="aksi-grup">
+		{#if totalHalaman > 1}
+			<div class="pagination">
+				<span class="muted">
+					Halaman {halamanSaatIni} dari {totalHalaman} ({bukuTersaring.length} buku)
+				</span>
+				<div class="aksi-grup">
+					<button
+						type="button"
+						class="btn btn-secondary btn-sm"
+						disabled={halamanSaatIni === 1}
+						onclick={() => (halamanSaatIni -= 1)}
+					>
+						Sebelumnya
+					</button>
+					{#each daftarNomorHalaman as nomor (nomor)}
 						<button
 							type="button"
-							class="btn btn-secondary btn-sm"
-							disabled={halamanSaatIni === 1}
-							onclick={() => (halamanSaatIni -= 1)}
+							class="btn btn-sm {nomor === halamanSaatIni ? '' : 'btn-secondary'}"
+							onclick={() => (halamanSaatIni = nomor)}
 						>
-							Sebelumnya
+							{nomor}
 						</button>
-						{#each daftarNomorHalaman as nomor (nomor)}
-							<button
-								type="button"
-								class="btn btn-sm {nomor === halamanSaatIni ? '' : 'btn-secondary'}"
-								onclick={() => (halamanSaatIni = nomor)}
-							>
-								{nomor}
-							</button>
-						{/each}
-						<button
-							type="button"
-							class="btn btn-secondary btn-sm"
-							disabled={halamanSaatIni === totalHalaman}
-							onclick={() => (halamanSaatIni += 1)}
-						>
-							Berikutnya
-						</button>
-					</div>
+					{/each}
+					<button
+						type="button"
+						class="btn btn-secondary btn-sm"
+						disabled={halamanSaatIni === totalHalaman}
+						onclick={() => (halamanSaatIni += 1)}
+					>
+						Berikutnya
+					</button>
 				</div>
-			{/if}
+			</div>
 		{/if}
 	</div>
 </section>
 
 <style>
+	.toolbar-katalog {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		flex-wrap: wrap;
+		flex: 1 1 260px;
+		justify-content: flex-end;
+	}
+
 	.cari-box {
-		min-width: 240px;
-		flex: 0 1 320px;
+		min-width: 220px;
+		flex: 1 1 260px;
+		max-width: 360px;
 	}
 
 	.cari-box input {
 		width: 100%;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: 6px;
+		padding: 0.55rem 0.8rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
 		font-size: 0.92rem;
 	}
 
-	.ruang-dropdown {
-		padding-bottom: 6.5rem;
+	.katalog-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+		gap: 1rem;
 	}
 
-	.dropdown-wrap {
-		position: relative;
-		display: inline-block;
-	}
-
-	.dropdown-menu {
-		position: absolute;
-		right: 0;
-		top: calc(100% + 4px);
-		min-width: 130px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
-		z-index: 20;
+	.buku-kartu {
+		background: var(--surface-tint);
+		border: 1px solid #e0e7ff;
+		border-radius: 14px;
+		padding: 0.95rem;
 		display: flex;
 		flex-direction: column;
-		padding: 0.25rem;
+		gap: 0.75rem;
 	}
 
-	.dropdown-item {
-		display: block;
-		width: 100%;
-		text-align: left;
-		background: none;
-		border: none;
-		padding: 0.45rem 0.65rem;
-		border-radius: 4px;
-		font-size: 0.85rem;
-		font-weight: 500;
+	.buku-kartu-isi {
+		flex: 1;
+	}
+
+	.buku-kartu-isi h3 {
+		font-size: 0.98rem;
+		line-height: 1.3;
+		margin: 0 0 0.25rem;
 		color: var(--text);
-		cursor: pointer;
-		text-decoration: none;
 	}
 
-	.dropdown-item:hover:not(:disabled) {
-		background-color: #f1f5f9;
-		text-decoration: none;
+	.penulis-teks {
+		margin: 0 0 0.3rem;
+		font-size: 0.84rem;
+		font-weight: 600;
+		color: var(--primary-strong);
 	}
 
-	.dropdown-item:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
+	.isbn-teks {
+		margin: 0;
+		font-size: 0.78rem;
+		color: var(--muted);
 	}
 
-	.dropdown-danger {
-		color: var(--danger);
+	.buku-kartu-aksi {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
 	}
 
-	.dropdown-danger:hover:not(:disabled) {
-		background-color: #fee2e2;
+	.aksi-utama {
+		flex: 1 1 100%;
 	}
 
 	.pagination {
@@ -400,8 +444,8 @@
 		align-items: center;
 		gap: 0.75rem;
 		flex-wrap: wrap;
-		margin-top: 1rem;
-		padding-top: 0.75rem;
+		margin-top: 1.25rem;
+		padding-top: 0.85rem;
 		border-top: 1px solid var(--border);
 	}
 </style>
