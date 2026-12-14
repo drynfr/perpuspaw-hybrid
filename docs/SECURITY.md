@@ -60,7 +60,7 @@ Seluruh operasi peminjaman mengacu pada klaim identitas terverifikasi `req.user!
   - Dikendalikan secara global oleh Admin melalui `PATCH /api/settings/auth` (`app_settings.email_auth_enabled`) dan ditegakkan di sisi server (saat OFF, `forgot-password`/`reset-password` ditolak `403` dan anggota diarahkan ke staf perpustakaan).
   - Kode OTP 6 digit dibuat dengan `crypto.randomInt`, disimpan di tabel `auth_tokens` dalam bentuk **hash SHA-256** (bukan plaintext), berlaku 15 menit, sekali pakai (`usedAt`), dan otomatis menginvalidasi token lama.
   - Anti user-enumeration: `forgot-password` dan `resend-verification` selalu mengembalikan respons `200 OK` generik.
-  - Pengiriman email menggunakan **Cloudflare Email Sending REST API** (`noreply@drynfr.my.id`) dengan tanda tangan DKIM/ARC otomatis dan kredensial `CF_ACCOUNT_ID`/`CF_EMAIL_API_TOKEN` dari `.env`.
+  - Pengiriman email menggunakan **Resend REST API** (`EMAIL_PROVIDER=resend`, pengirim `noreply@drynfr.my.id` dengan DNS SPF/DKIM terverifikasi di Cloudflare; mendukung fallback Cloudflare Email Sending) dengan kredensial disimpan di environment variables server.
 - **CORS Allowlist (`CORS_ORIGIN`)**: hanya mengizinkan origin terdaftar (Web produksi `https://perpusapkpaw.drynfr.my.id`, Vite dev lokal, dan WebView Capacitor `https://localhost` / `capacitor://localhost`).
 
 ---
@@ -79,9 +79,9 @@ Seluruh operasi peminjaman mengacu pada klaim identitas terverifikasi `req.user!
 
 ## 6. Keamanan Jaringan (Cloudflare) & Mobile Android
 
-- **Cloudflare TLS & WAF**:
+- **Cloudflare TLS, Vercel Serverless, & Supabase SSL**:
   - Frontend disajikan lewat HTTPS di `https://perpusapkpaw.drynfr.my.id` (Cloudflare Pages).
-  - API dilindungi Universal SSL (`*.drynfr.my.id`), mitigasi DDoS, dan aturan WAF pada `https://api-perpuspaw.drynfr.my.id`.
+  - API berjalan 24/7 pada **Vercel Serverless (`sin1`)** melalui custom domain HTTPS `https://api-perpuspaw.drynfr.my.id` (Cloudflare DNS `CNAME cname.vercel-dns.com`) dan terhubung ke **Supabase PostgreSQL (`ap-southeast-1`)** dengan enkripsi `DB_SSL=true`.
 - **Android Manifest Isolation**:
   - `main/AndroidManifest.xml` tidak mengaktifkan `usesCleartextTraffic` (hanya koneksi HTTPS pada build produksi).
   - `src/debug/AndroidManifest.xml` mengaktifkan `usesCleartextTraffic="true"` khusus build debug lokal (`adb reverse tcp:3000 tcp:3000`).

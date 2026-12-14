@@ -2,27 +2,35 @@ main/
 ├── .gitignore
 ├── LICENSE                                         # MIT License (Copyright 2026 Dary Ahnaf Risqullah)
 ├── README.md                                       # Dokumentasi utama monorepo open-source
-├── backend/                                        # Express 4 + TypeORM + PostgreSQL REST API
+├── backend/                                        # Express 4 + TypeORM + PostgreSQL REST API (Vercel Serverless sin1)
 │   ├── .env.example
 │   ├── .gitignore
 │   ├── README.md
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── tsconfig.json
+│   ├── vercel.json                                 # Konfigurasi Vercel Serverless (outputDirectory, rewrites)
+│   ├── api/
+│   │   └── index.js                                # Entrypoint Serverless Function Vercel -> Express app
+│   ├── public/
+│   │   └── robots.txt                              # Aset statis outputDirectory Vercel
 │   └── src/
 │       ├── app.ts                                  # Express app: trust proxy, helmet, CORS, rate limit, 2MB JSON
-│       ├── server.ts                               # Bootstrap DataSource & HTTP listener
+│       ├── server.ts                               # Bootstrap DataSource & HTTP listener lokal
 │       ├── seed.ts                                 # Idempotent seed akun admin/anggota & 5 buku awal
 │       ├── config/
-│       │   ├── data-source.ts                      # Koneksi PostgreSQL (lokal & Cloud DB_SSL/DATABASE_URL)
-│       │   └── env.ts                              # Validasi variabel lingkungan wajib
+│       │   ├── data-source.ts                      # Koneksi PostgreSQL (lokal & Supabase Pooler DB_SSL=true)
+│       │   └── env.ts                              # Validasi env wajib + konfigurasi email Resend/Cloudflare
 │       ├── controllers/
 │       │   ├── anggota.controller.ts               # CRUD Anggota (khusus Admin)
-│       │   ├── auth.controller.ts                  # Register, Login JWT, & Profil (/me)
+│       │   ├── auth.controller.ts                  # Register, Login JWT, Login/Verifikasi/Reset OTP, & Profil (/me)
 │       │   ├── buku.controller.ts                  # CRUD & pencarian Buku
-│       │   └── peminjaman.controller.ts            # Peminjaman/Pengembalian + Anti-IDOR + GPS & Foto Bukti
+│       │   ├── peminjaman.controller.ts            # Peminjaman/Pengembalian + Anti-IDOR + GPS & Foto Bukti
+│       │   └── settings.controller.ts              # GET/PATCH pengaturan global mode Email (ON/OFF oleh Admin)
 │       ├── entities/
-│       │   ├── Anggota.ts                          # Tabel anggota (password select: false)
+│       │   ├── Anggota.ts                          # Tabel anggota (password select: false, emailVerified)
+│       │   ├── AppSetting.ts                       # Tabel app_settings (toggle global mode Email)
+│       │   ├── AuthToken.ts                        # Tabel auth_tokens (hash SHA-256 OTP, TTL 15 menit, single-use)
 │       │   ├── Buku.ts                             # Tabel buku (isbn unique, stok)
 │       │   └── Peminjaman.ts                       # Tabel peminjaman (+ lokasiPinjam, lokasiKembali, buktiKembali)
 │       ├── middlewares/
@@ -32,15 +40,19 @@ main/
 │       │   └── validate-id.ts                      # Parser & validator parameter ID positif
 │       ├── routes/
 │       │   ├── index.ts                            # Router utama + GET /api/health (timestamp)
-│       │   ├── auth.routes.ts
+│       │   ├── auth.routes.ts                      # Auth + rate limit ketat OTP (10 req / 15 menit)
 │       │   ├── buku.routes.ts                      # GET publik; POST/PUT/DELETE khusus admin
 │       │   ├── anggota.routes.ts                   # Seluruh endpoint khusus admin
-│       │   └── peminjaman.routes.ts                # Seluruh endpoint wajib login + anti-IDOR
+│       │   ├── peminjaman.routes.ts                # Seluruh endpoint wajib login + anti-IDOR
+│       │   └── settings.routes.ts                  # GET publik; PATCH khusus admin
 │       ├── schemas/
 │       │   ├── anggota.schema.ts
-│       │   ├── auth.schema.ts
+│       │   ├── auth.schema.ts                      # Validasi register, login, OTP 6 digit, reset password, settings
 │       │   ├── buku.schema.ts
 │       │   └── peminjaman.schema.ts                # Validasi koordinat GPS & Data URL JPEG/PNG/WebP
+│       ├── services/
+│       │   ├── email.service.ts                    # Pengiriman email OTP via Resend / Cloudflare Email Sending
+│       │   └── settings.service.ts                 # Helper baca/tulis pengaturan global di PostgreSQL
 │       └── utils/
 │           ├── async-handler.ts
 │           └── http-error.ts
@@ -75,13 +87,15 @@ main/
 │   │   │       ├── BookCover.svelte                # Sampul buku geometris offline deterministik
 │   │   │       ├── BukuForm.svelte                 # Form tambah/ubah buku (khusus admin)
 │   │   │       ├── MapPreview.svelte               # Google Maps Embed API (view mode) + fallback koordinat
-│   │   │       └── Navbar.svelte                   # Navigasi sticky responsif + aria-current="page"
+│   │   │       ├── Navbar.svelte                   # Navigasi sticky responsif + aria-current="page"
+│   │   │       └── PasswordInput.svelte            # Input password dengan tombol Show/Hide (ikon mata)
 │   │   └── routes/
 │   │       ├── +layout.svelte                      # Shell layout + footer gelap lisensi MIT
 │   │       ├── +layout.ts                          # prerender = false (mode SPA)
 │   │       ├── +page.svelte                        # Beranda: Hero, search, carousel buku, banner APK Capacitor
-│   │       ├── login/+page.svelte
-│   │       ├── register/+page.svelte
+│   │       ├── login/+page.svelte                  # Login passwordless OTP (saat ON) / password (saat OFF)
+│   │       ├── lupa-password/+page.svelte          # Reset password OTP (saat ON) / info staf (saat OFF)
+│   │       ├── register/+page.svelte               # Registrasi + konfirmasi password + verifikasi OTP (saat ON)
 │   │       ├── buku/
 │   │       │   ├── +page.svelte                    # Katalog role-based + filter A–Z/0–9/Simbol + sort + pagination
 │   │       │   ├── +page.ts
@@ -92,7 +106,7 @@ main/
 │   │       │   ├── +page.svelte                    # Transaksi pinjam/kembali + GPS + kamera rak + native <dialog>
 │   │       │   └── +page.ts
 │   │       └── anggota/
-│   │           ├── +page.svelte                    # CRUD Anggota (khusus admin)
+│   │           ├── +page.svelte                    # CRUD Anggota + toggle global mode Email (khusus admin)
 │   │           └── +page.ts
 │   └── android/                                    # Proyek Native Android Capacitor 8 (Gradle 8.14.3, JDK 21)
 │       ├── .gitignore

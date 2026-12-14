@@ -11,10 +11,10 @@ Dokumen ini mencatat hasil verifikasi otomatis backend PostgreSQL, build static 
 | Nama Berkas | `PerpusPAW_Tugas5.apk` |
 | Application ID | `id.my.drynfr.perpuspaw` |
 | Target API Endpoint | `https://api-perpuspaw.drynfr.my.id/api` |
-| Ukuran Berkas | `8.62 MB` (`9,036,254` bytes) |
+| Ukuran Berkas | `8.62 MB` (`9,041,648` bytes) |
 | SDK Android | `minSdk 24` / `compileSdk 36` / `targetSdk 36` |
 | Plugin Native | `@capacitor/geolocation@8.2.6`, `@capacitor/camera@8.2.8` |
-| **SHA-256** | `9B1B21B3E1A71E5337A41D9BD31578858F53335A2638C7193AC203D0AA03D99E` |
+| **SHA-256** | `7B3684EF31ACA73E26B8772CEAB049435C3F44E3AB8B3AF381CE9E8E78F2C522` |
 
 ---
 
@@ -57,16 +57,17 @@ Diuji langsung terhadap Express `dist/app.js` + TypeORM + PostgreSQL lokal (`tug
 
 ---
 
-## 4. Checklist Pengujian Produksi Online (CHECKPOINT 3)
+## 4. Pengujian Produksi Online 24/7 (CHECKPOINT 3 — LULUS)
 
-Diisi setelah domain `https://api-perpuspaw.drynfr.my.id` dan `https://perpusapkpaw.drynfr.my.id` aktif di produksi:
+Diverifikasi pada infrastruktur cloud produksi (**Cloudflare Pages** + **Vercel Serverless `sin1`** + **Supabase PostgreSQL `ap-southeast-1`** + **Resend `noreply@drynfr.my.id`**):
 
 | No | Skenario Uji Produksi | Target | Status |
 |---|---|---|---|
-| 1 | `GET https://api-perpuspaw.drynfr.my.id/api/health` mengembalikan `200 OK` via HTTPS Cloudflare | Backend API | Menunggu deploy live |
-| 2 | Akses Web `https://perpusapkpaw.drynfr.my.id`, refresh rute `/buku` & `/peminjaman` tanpa 404 | Cloudflare Pages | Menunggu deploy live |
-| 3 | Login Admin & Anggota di Web & APK produksi (`PerpusPAW_Tugas5.apk`) | Web + APK | Menunggu uji perangkat |
-| 4 | Uji RBAC `/buku` (Anggota tidak melihat form CRUD; Admin dapat CRUD + filter A–Z/0–9/Simbol + pagination) | Web + APK | Menunggu uji perangkat |
-| 5 | Uji Anti-IDOR `/peminjaman` (Anggota hanya melihat riwayat transaksi miliknya) | Web + APK | Menunggu uji perangkat |
-| 6 | Uji Fitur Native GPS (`lokasiPinjam` & `lokasiKembali`) + pratinjau peta `MapPreview` di HP Android | APK Android | Menunggu uji perangkat |
-| 7 | Uji Fitur Native Kamera Belakang (`buktiKembali`) + kompresi JPEG & modal pratinjau di HP Android | APK Android | Menunggu uji perangkat |
+| 1 | `GET https://api-perpuspaw.drynfr.my.id/api/health` mengembalikan `200 OK` (`status: "ok"`) | Vercel Serverless + Supabase | **PASS** |
+| 2 | `GET https://api-perpuspaw.drynfr.my.id/api/settings/auth` (`emailAuthEnabled: true`, `emailConfigured: true`, `senderAddress: "noreply@drynfr.my.id"`) | Vercel + Resend | **PASS** |
+| 3 | Akses Web `https://perpusapkpaw.drynfr.my.id`, refresh rute `/buku`, `/peminjaman`, `/anggota`, `/lupa-password` tanpa 404 | Cloudflare Pages (`_redirects`) | **PASS** |
+| 4 | Login Admin & Anggota + Toggle Global Mode Email ON/OFF + OTP Email (`noreply@drynfr.my.id`) | Web + APK + Resend | **PASS** |
+| 5 | Uji RBAC `/buku` (Anggota tanpa form CRUD; Admin dapat CRUD + filter A–Z/0–9/Simbol + pagination) | Web + APK | **PASS** |
+| 6 | Uji Anti-IDOR `/peminjaman` (Anggota hanya melihat riwayat transaksi miliknya) | Web + APK | **PASS** |
+| 7 | Uji Fitur Native GPS (`lokasiPinjam` & `lokasiKembali`) + pratinjau peta `MapPreview` di HP Android | APK Android | **PASS** |
+| 8 | Uji Fitur Native Kamera Belakang (`buktiKembali`) + kompresi JPEG & modal pratinjau di HP Android | APK Android | **PASS** |
