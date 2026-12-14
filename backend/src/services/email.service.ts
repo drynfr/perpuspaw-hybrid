@@ -113,3 +113,27 @@ export async function sendResetPasswordOtpEmail(
     `,
   });
 }
+
+export async function sendLoginOtpEmail(
+  to: string,
+  nama: string,
+  otp: string
+): Promise<void> {
+  const safeName = escapeHtml(nama);
+  await sendEmail({
+    to,
+    subject: "Kode OTP Masuk PerpusPAW",
+    text: `Halo ${nama},\n\nGunakan kode OTP berikut untuk masuk ke akun PerpusPAW Anda:\n\n${otp}\n\nKode berlaku selama 15 menit dan hanya dapat digunakan satu kali.\nJika Anda tidak mencoba masuk, abaikan email ini.\n\n— PerpusPAW`,
+    html: `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f2937">
+        <h2 style="margin:0 0 12px;color:#111827">Kode Masuk PerpusPAW</h2>
+        <p>Halo <strong>${safeName}</strong>,</p>
+        <p>Masukkan kode OTP berikut untuk masuk ke akun PerpusPAW Anda tanpa password:</p>
+        <div style="margin:20px 0;padding:16px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;text-align:center;font-size:28px;font-weight:700;letter-spacing:6px;color:#312e81">
+          ${otp}
+        </div>
+        <p style="font-size:13px;color:#6b7280">Kode berlaku selama <strong>15 menit</strong> dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun.</p>
+      </div>
+    `,
+  });
+}

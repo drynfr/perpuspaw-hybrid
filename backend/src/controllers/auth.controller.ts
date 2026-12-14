@@ -17,6 +17,7 @@ import {
 import {
   sendVerificationOtpEmail,
   sendResetPasswordOtpEmail,
+  sendLoginOtpEmail,
 } from "../services/email.service";
 import { isEmailAuthEnabled } from "../services/settings.service";
 import { HttpError } from "../utils/http-error";
@@ -269,6 +270,92 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     },
   });
 });
+
+// POST /api/auth/login-otp/request — minta OTP login passwordless (wajib mode email ON)
+export const requestLoginOtp = asyncHandler(
+  async (req: Request, res: Response) => {
+    const emailAuthEnabled = await isEmailAuthEnabled();
+    if (!emailAuthEnabled) {
+      throw new HttpError(
+        403,
+        "Login dengan OTP email sedang nonaktif. Silakan masuk menggunakan email dan password."
+      );
+    }
+
+    const { email } = emailOnlySchema.parse(req.body);
+    const user = await anggotaRepo().findOne({ where: { email } });
+
+    if (user) {
+      const otp = await createOneTimeOtp(user.id, "login_otp");
+      await sendLoginOtpEmail(user.email, user.nama, otp);
+    }
+
+    // Respons generik untuk mencegah user enumeration
+    res.json({
+      success: true,
+      message:
+        "Jika email terdaftar, kode OTP masuk telah dikirim ke kotak masuk Anda.",
+    });
+  }
+);
+
+// POST /api/auth/login-otp/verify — verifikasi OTP 6 digit untuk login (wajib mode email ON)
+export const verifyLoginOtp = asyncHandler(
+  async (req: Request, res: Response) => {
+    const emailAuthEnabled = await isEmailAuthEnabled();
+    if (!emailAuthEnabled) {
+      throw new HttpError(
+        403,
+        "Login dengan OTP email sedang nonaktif. Silakan masuk menggunakan email dan password."
+      );
+    }
+
+    const { email, code } = verifyEmailSchema.parse(req.body);
+    const user = await anggotaRepo().findOne({ where: { email } });
+
+    if (!user) {
+      throw new HttpError(400, "Kode OTP tidak valid atau sudah kedaluwarsa");
+    }
+
+    const record = await tokenRepo().findOne({
+      where: {
+        anggotaId: user.id,
+        purpose: "login_otp",
+        tokenHash: hashOtp(code),
+        usedAt: IsNull(),
+      },
+      order: { createdAt: "DESC" },
+    });
+
+    if (!record || record.expiresAt.getTime() < Date.now()) {
+      throw new HttpError(400, "Kode OTP tidak valid atau sudah kedaluwarsa");
+    }
+
+    record.usedAt = new Date();
+    await tokenRepo().save(record);
+
+    if (!user.emailVerified) {
+      user.emailVerified = true;
+      await anggotaRepo().save(user);
+    }
+
+    const token = issueJwt(user);
+
+    res.json({
+      success: true,
+      message: "Login OTP berhasil",
+      data: {
+        token,
+        anggota: {
+          id: user.id,
+          nama: user.nama,
+          email: user.email,
+          role: user.role,
+        },
+      },
+    });
+  }
+);
 
 // POST /api/auth/forgot-password — minta OTP reset password (wajib mode email ON)
 export const forgotPassword = asyncHandler(

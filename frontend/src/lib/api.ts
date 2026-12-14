@@ -153,6 +153,20 @@ export function resendVerificationApi(email: string): Promise<null> {
 	});
 }
 
+export function requestLoginOtpApi(email: string): Promise<null> {
+	return request<null>('/auth/login-otp/request', {
+		method: 'POST',
+		body: JSON.stringify({ email })
+	});
+}
+
+export function verifyLoginOtpApi(email: string, code: string): Promise<AuthPayload> {
+	return request<AuthPayload>('/auth/login-otp/verify', {
+		method: 'POST',
+		body: JSON.stringify({ email, code })
+	});
+}
+
 export function forgotPasswordApi(email: string): Promise<null> {
 	return request<null>('/auth/forgot-password', {
 		method: 'POST',

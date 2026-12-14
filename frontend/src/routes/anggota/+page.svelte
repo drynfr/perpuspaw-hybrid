@@ -282,11 +282,12 @@
 						<h2>Pengaturan Autentikasi Email ({authSettings.senderAddress})</h2>
 						<p class="muted setting-desc">
 							{#if authSettings.emailAuthEnabled}
-								<strong>ON (Mandiri via Email):</strong> Pendaftaran baru wajib verifikasi OTP 6 digit &amp;
-								anggota dapat reset password sendiri melalui <code>{authSettings.senderAddress}</code>.
+								<strong>ON (Mandiri via Email):</strong> Pendaftaran baru wajib verifikasi OTP 6 digit,
+								login dapat memakai OTP email, &amp; anggota bisa reset password sendiri melalui
+								<code>{authSettings.senderAddress}</code>.
 							{:else}
-								<strong>OFF (Manual Staf):</strong> Pendaftaran baru langsung aktif tanpa OTP &amp; anggota
-								yang lupa password wajib datang ke meja staf perpustakaan.
+								<strong>OFF (Manual Staf):</strong> Pendaftaran baru langsung aktif tanpa OTP, login wajib
+								menggunakan password, &amp; anggota yang lupa password wajib datang ke meja staf perpustakaan.
 							{/if}
 						</p>
 						{#if !authSettings.emailConfigured}

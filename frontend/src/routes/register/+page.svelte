@@ -9,12 +9,14 @@
 	} from '#lib/api.ts';
 	import { register, simpanSesi, sudahLogin } from '#lib/auth.svelte.ts';
 	import AlertBanner from '#lib/components/AlertBanner.svelte';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { validasiRegister } from '#lib/validators.ts';
 	import { onMount } from 'svelte';
 
 	let nama = $state('');
 	let email = $state('');
 	let password = $state('');
+	let konfirmasiPassword = $state('');
 	let sedangMengirim = $state(false);
 	let pesanSukses = $state('');
 	let pesanGalat = $state('');
@@ -45,6 +47,9 @@
 		daftarGalat = [];
 
 		const galatValidasi = validasiRegister(nama, email, password);
+		if (password !== konfirmasiPassword) {
+			galatValidasi.push('Konfirmasi password tidak cocok dengan password.');
+		}
 		if (galatValidasi.length > 0) {
 			daftarGalat = galatValidasi;
 			return;
@@ -58,11 +63,13 @@
 				tahapVerifikasi = true;
 				pesanSukses = `Kode OTP 6 digit telah dikirim dari ${pengaturan?.senderAddress ?? 'noreply@drynfr.my.id'} ke ${hasil.email}.`;
 				password = '';
+				konfirmasiPassword = '';
 			} else {
 				pesanSukses = 'Pendaftaran berhasil! Silakan masuk dengan akun baru Anda.';
 				nama = '';
 				email = '';
 				password = '';
+				konfirmasiPassword = '';
 			}
 		} catch (err) {
 			if (err instanceof ApiError) {
@@ -200,11 +207,21 @@
 
 			<div class="form-group">
 				<label for="password">Password</label>
-				<input
+				<PasswordInput
 					id="password"
-					type="password"
 					bind:value={password}
 					placeholder="Minimal 8 karakter"
+					autocomplete="new-password"
+					disabled={sedangMengirim}
+				/>
+			</div>
+
+			<div class="form-group">
+				<label for="konfirmasi-password">Konfirmasi Password</label>
+				<PasswordInput
+					id="konfirmasi-password"
+					bind:value={konfirmasiPassword}
+					placeholder="Ketik ulang password"
 					autocomplete="new-password"
 					disabled={sedangMengirim}
 				/>

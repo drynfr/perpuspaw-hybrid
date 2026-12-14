@@ -6,6 +6,8 @@ import {
   me,
   verifyEmail,
   resendVerification,
+  requestLoginOtp,
+  verifyLoginOtp,
   forgotPassword,
   resetPassword,
 } from "../controllers/auth.controller";
@@ -27,6 +29,8 @@ const emailOtpLimiter = rateLimit({
 
 router.post("/register", register);
 router.post("/login", login);
+router.post("/login-otp/request", emailOtpLimiter, requestLoginOtp);
+router.post("/login-otp/verify", emailOtpLimiter, verifyLoginOtp);
 router.post("/verify-email", emailOtpLimiter, verifyEmail);
 router.post("/resend-verification", emailOtpLimiter, resendVerification);
 router.post("/forgot-password", emailOtpLimiter, forgotPassword);

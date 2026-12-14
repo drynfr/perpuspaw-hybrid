@@ -7,6 +7,7 @@
 		type AuthSettingsPayload
 	} from '#lib/api.ts';
 	import AlertBanner from '#lib/components/AlertBanner.svelte';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { onMount } from 'svelte';
 
 	let pengaturan = $state<AuthSettingsPayload | null>(null);
@@ -16,6 +17,7 @@
 	let email = $state('');
 	let kodeOtp = $state('');
 	let passwordBaru = $state('');
+	let konfirmasiPasswordBaru = $state('');
 	let sedangMengirim = $state(false);
 	let pesanSukses = $state('');
 	let pesanGalat = $state('');
@@ -71,6 +73,10 @@
 			pesanGalat = 'Password baru minimal 8 karakter.';
 			return;
 		}
+		if (passwordBaru !== konfirmasiPasswordBaru) {
+			pesanGalat = 'Konfirmasi password baru tidak cocok.';
+			return;
+		}
 
 		sedangMengirim = true;
 		try {
@@ -79,6 +85,7 @@
 			tahap = 'selesai';
 			kodeOtp = '';
 			passwordBaru = '';
+			konfirmasiPasswordBaru = '';
 		} catch (err) {
 			pesanGalat = err instanceof ApiError ? err.message : 'Gagal mengubah password.';
 		} finally {
@@ -147,11 +154,20 @@
 				</div>
 				<div class="form-group">
 					<label for="new-password">Password Baru</label>
-					<input
+					<PasswordInput
 						id="new-password"
-						type="password"
 						bind:value={passwordBaru}
 						placeholder="Minimal 8 karakter"
+						autocomplete="new-password"
+						disabled={sedangMengirim}
+					/>
+				</div>
+				<div class="form-group">
+					<label for="confirm-new-password">Konfirmasi Password Baru</label>
+					<PasswordInput
+						id="confirm-new-password"
+						bind:value={konfirmasiPasswordBaru}
+						placeholder="Ketik ulang password baru"
 						autocomplete="new-password"
 						disabled={sedangMengirim}
 					/>

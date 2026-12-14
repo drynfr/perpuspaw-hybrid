@@ -1,8 +1,17 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ApiError, resendVerificationApi, verifyEmailApi } from '#lib/api.ts';
+	import {
+		ApiError,
+		getAuthSettingsApi,
+		requestLoginOtpApi,
+		resendVerificationApi,
+		verifyEmailApi,
+		verifyLoginOtpApi,
+		type AuthSettingsPayload
+	} from '#lib/api.ts';
 	import { login, simpanSesi, sudahLogin } from '#lib/auth.svelte.ts';
 	import AlertBanner from '#lib/components/AlertBanner.svelte';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { validasiLogin } from '#lib/validators.ts';
 	import { onMount } from 'svelte';
 
@@ -13,17 +22,31 @@
 	let pesanGalat = $state('');
 	let daftarGalat = $state<string[]>([]);
 
+	let pengaturan = $state<AuthSettingsPayload | null>(null);
+	// Saat mode Email ON, default login pakai OTP; user tetap bisa beralih ke password
+	let metodeLogin = $state<'password' | 'otp'>('password');
+	let tahapOtpLogin = $state<'email' | 'kode'>('email');
+
 	let butuhVerifikasi = $state(false);
 	let kodeOtp = $state('');
 	let sedangKirimUlang = $state(false);
 
-	onMount(() => {
+	onMount(async () => {
 		if (sudahLogin()) {
 			goto('/buku');
+			return;
+		}
+		try {
+			pengaturan = await getAuthSettingsApi();
+			if (pengaturan.emailAuthEnabled) {
+				metodeLogin = 'otp';
+			}
+		} catch {
+			pengaturan = null;
 		}
 	});
 
-	async function handleSubmit(event: SubmitEvent) {
+	async function handleSubmitPassword(event: SubmitEvent) {
 		event.preventDefault();
 		pesanGalat = '';
 		pesanSukses = '';
@@ -54,7 +77,51 @@
 		}
 	}
 
-	async function handleVerifikasiOtp(event: SubmitEvent) {
+	async function handleMintaOtpLogin(event: SubmitEvent) {
+		event.preventDefault();
+		pesanGalat = '';
+		pesanSukses = '';
+
+		if (!email.trim() || !email.includes('@')) {
+			pesanGalat = 'Masukkan alamat email yang valid.';
+			return;
+		}
+
+		sedangMengirim = true;
+		try {
+			await requestLoginOtpApi(email.trim());
+			tahapOtpLogin = 'kode';
+			pesanSukses = `Jika email terdaftar, kode OTP 6 digit telah dikirim dari ${pengaturan?.senderAddress ?? 'noreply@drynfr.my.id'}.`;
+		} catch (err) {
+			pesanGalat = err instanceof ApiError ? err.message : 'Gagal mengirim kode OTP.';
+		} finally {
+			sedangMengirim = false;
+		}
+	}
+
+	async function handleVerifikasiOtpLogin(event: SubmitEvent) {
+		event.preventDefault();
+		pesanGalat = '';
+		pesanSukses = '';
+
+		if (!/^\d{6}$/.test(kodeOtp.trim())) {
+			pesanGalat = 'Kode OTP harus berupa 6 digit angka.';
+			return;
+		}
+
+		sedangMengirim = true;
+		try {
+			const sesi = await verifyLoginOtpApi(email.trim(), kodeOtp.trim());
+			simpanSesi(sesi);
+			await goto('/buku');
+		} catch (err) {
+			pesanGalat = err instanceof ApiError ? err.message : 'Kode OTP tidak valid.';
+		} finally {
+			sedangMengirim = false;
+		}
+	}
+
+	async function handleVerifikasiEmail(event: SubmitEvent) {
 		event.preventDefault();
 		pesanGalat = '';
 		pesanSukses = '';
@@ -76,7 +143,7 @@
 		}
 	}
 
-	async function handleKirimUlang() {
+	async function handleKirimUlangVerifikasi() {
 		pesanGalat = '';
 		pesanSukses = '';
 		sedangKirimUlang = true;
@@ -93,7 +160,13 @@
 
 <section class="auth-card card">
 	<h1>Masuk ke Sistem Perpustakaan</h1>
-	<p class="muted">Gunakan email dan password akun perpustakaan Anda.</p>
+	<p class="muted">
+		{#if metodeLogin === 'otp' && pengaturan?.emailAuthEnabled}
+			Masuk cepat dengan kode OTP 6 digit dari <code>{pengaturan.senderAddress}</code>.
+		{:else}
+			Gunakan email dan password akun perpustakaan Anda.
+		{/if}
+	</p>
 
 	<AlertBanner jenis="sukses" pesan={pesanSukses} onTutup={() => (pesanSukses = '')} />
 
@@ -108,7 +181,7 @@
 	/>
 
 	{#if butuhVerifikasi}
-		<form onsubmit={handleVerifikasiOtp} novalidate>
+		<form onsubmit={handleVerifikasiEmail} novalidate>
 			<div class="form-group">
 				<label for="login-otp">Kode OTP Verifikasi Email ({email.trim()})</label>
 				<input
@@ -129,15 +202,81 @@
 				<button
 					type="button"
 					class="btn btn-secondary"
-					onclick={handleKirimUlang}
+					onclick={handleKirimUlangVerifikasi}
 					disabled={sedangKirimUlang || sedangMengirim}
 				>
 					{sedangKirimUlang ? 'Mengirim...' : 'Kirim Ulang OTP'}
 				</button>
 			</div>
 		</form>
+	{:else if metodeLogin === 'otp' && pengaturan?.emailAuthEnabled}
+		{#if tahapOtpLogin === 'email'}
+			<form onsubmit={handleMintaOtpLogin} novalidate>
+				<div class="form-group">
+					<label for="otp-login-email">Email</label>
+					<input
+						id="otp-login-email"
+						type="email"
+						bind:value={email}
+						placeholder="nama@email.com"
+						autocomplete="email"
+						disabled={sedangMengirim}
+					/>
+				</div>
+				<button type="submit" class="btn" disabled={sedangMengirim}>
+					{sedangMengirim ? 'Mengirim OTP...' : 'Kirim Kode OTP Masuk'}
+				</button>
+			</form>
+		{:else}
+			<form onsubmit={handleVerifikasiOtpLogin} novalidate>
+				<div class="form-group">
+					<label for="otp-login-code">Kode OTP Masuk ({email.trim()})</label>
+					<input
+						id="otp-login-code"
+						type="text"
+						inputmode="numeric"
+						maxlength="6"
+						bind:value={kodeOtp}
+						placeholder="123456"
+						autocomplete="one-time-code"
+						disabled={sedangMengirim}
+					/>
+				</div>
+				<div class="btn-row">
+					<button type="submit" class="btn" disabled={sedangMengirim}>
+						{sedangMengirim ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
+					</button>
+					<button
+						type="button"
+						class="btn btn-secondary"
+						onclick={() => {
+							tahapOtpLogin = 'email';
+							kodeOtp = '';
+							pesanGalat = '';
+						}}
+						disabled={sedangMengirim}
+					>
+						Ubah Email
+					</button>
+				</div>
+			</form>
+		{/if}
+
+		<p class="muted switch-mode">
+			<button
+				type="button"
+				class="link-btn"
+				onclick={() => {
+					metodeLogin = 'password';
+					pesanGalat = '';
+					pesanSukses = '';
+				}}
+			>
+				Atau masuk menggunakan password
+			</button>
+		</p>
 	{:else}
-		<form onsubmit={handleSubmit} novalidate>
+		<form onsubmit={handleSubmitPassword} novalidate>
 			<div class="form-group">
 				<label for="email">Email</label>
 				<input
@@ -155,9 +294,8 @@
 					<label for="password">Password</label>
 					<a href="/lupa-password" class="forgot-link">Lupa password?</a>
 				</div>
-				<input
+				<PasswordInput
 					id="password"
-					type="password"
 					bind:value={password}
 					placeholder="Minimal 8 karakter"
 					autocomplete="current-password"
@@ -169,6 +307,24 @@
 				{sedangMengirim ? 'Memproses...' : 'Masuk'}
 			</button>
 		</form>
+
+		{#if pengaturan?.emailAuthEnabled}
+			<p class="muted switch-mode">
+				<button
+					type="button"
+					class="link-btn"
+					onclick={() => {
+						metodeLogin = 'otp';
+						tahapOtpLogin = 'email';
+						kodeOtp = '';
+						pesanGalat = '';
+						pesanSukses = '';
+					}}
+				>
+					Masuk lebih cepat dengan OTP email
+				</button>
+			</p>
+		{/if}
 	{/if}
 
 	<p class="muted auth-footer">
@@ -197,6 +353,22 @@
 		display: flex;
 		gap: 0.5rem;
 		flex-wrap: wrap;
+	}
+
+	.switch-mode {
+		margin-top: 0.85rem;
+		margin-bottom: 0;
+	}
+
+	.link-btn {
+		background: none;
+		border: none;
+		padding: 0;
+		color: var(--primary, #4f46e5);
+		font: inherit;
+		font-size: 0.9rem;
+		cursor: pointer;
+		text-decoration: underline;
 	}
 
 	.auth-footer {

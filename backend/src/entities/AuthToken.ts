@@ -9,7 +9,7 @@ import {
 } from "typeorm";
 import { Anggota } from "./Anggota";
 
-export type AuthTokenPurpose = "verify_email" | "reset_password";
+export type AuthTokenPurpose = "verify_email" | "reset_password" | "login_otp";
 
 // Entity token OTP sekali pakai (disimpan dalam bentuk hash SHA-256)
 @Entity({ name: "auth_tokens" })

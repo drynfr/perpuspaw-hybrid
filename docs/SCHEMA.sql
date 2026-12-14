@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS "app_settings" (
 CREATE TABLE IF NOT EXISTS "auth_tokens" (
     "id"        SERIAL PRIMARY KEY,
     "anggotaId" INTEGER     NOT NULL,
-    "purpose"   VARCHAR(32) NOT NULL CHECK ("purpose" IN ('verify_email', 'reset_password')),
+    "purpose"   VARCHAR(32) NOT NULL CHECK ("purpose" IN ('verify_email', 'reset_password', 'login_otp')),
     "tokenHash" VARCHAR(64) NOT NULL,
     "expiresAt" TIMESTAMP   NOT NULL,
     "usedAt"    TIMESTAMP   NULL,
