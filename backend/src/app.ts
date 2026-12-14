@@ -30,7 +30,7 @@ app.use(
       }
       callback(new HttpError(403, "Origin tidak diizinkan oleh CORS"));
     },
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
