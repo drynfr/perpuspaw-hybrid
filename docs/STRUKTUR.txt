@@ -1,0 +1,117 @@
+main/
+├── .gitignore
+├── LICENSE                                         # MIT License (Copyright 2026 Dary Ahnaf Risqullah)
+├── README.md                                       # Dokumentasi utama monorepo open-source
+├── backend/                                        # Express 4 + TypeORM + PostgreSQL REST API
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── README.md
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── tsconfig.json
+│   └── src/
+│       ├── app.ts                                  # Express app: trust proxy, helmet, CORS, rate limit, 2MB JSON
+│       ├── server.ts                               # Bootstrap DataSource & HTTP listener
+│       ├── seed.ts                                 # Idempotent seed akun admin/anggota & 5 buku awal
+│       ├── config/
+│       │   ├── data-source.ts                      # Koneksi PostgreSQL (lokal & Cloud DB_SSL/DATABASE_URL)
+│       │   └── env.ts                              # Validasi variabel lingkungan wajib
+│       ├── controllers/
+│       │   ├── anggota.controller.ts               # CRUD Anggota (khusus Admin)
+│       │   ├── auth.controller.ts                  # Register, Login JWT, & Profil (/me)
+│       │   ├── buku.controller.ts                  # CRUD & pencarian Buku
+│       │   └── peminjaman.controller.ts            # Peminjaman/Pengembalian + Anti-IDOR + GPS & Foto Bukti
+│       ├── entities/
+│       │   ├── Anggota.ts                          # Tabel anggota (password select: false)
+│       │   ├── Buku.ts                             # Tabel buku (isbn unique, stok)
+│       │   └── Peminjaman.ts                       # Tabel peminjaman (+ lokasiPinjam, lokasiKembali, buktiKembali)
+│       ├── middlewares/
+│       │   ├── auth.ts                             # Verifikasi Bearer JWT (req.user.sub) & requireRole()
+│       │   ├── error-handler.ts                    # Penanganan terpusat Zod, 413, JWT, HttpError, PG 23505
+│       │   ├── logger.ts                           # Request logger berstempel waktu ISO
+│       │   └── validate-id.ts                      # Parser & validator parameter ID positif
+│       ├── routes/
+│       │   ├── index.ts                            # Router utama + GET /api/health (timestamp)
+│       │   ├── auth.routes.ts
+│       │   ├── buku.routes.ts                      # GET publik; POST/PUT/DELETE khusus admin
+│       │   ├── anggota.routes.ts                   # Seluruh endpoint khusus admin
+│       │   └── peminjaman.routes.ts                # Seluruh endpoint wajib login + anti-IDOR
+│       ├── schemas/
+│       │   ├── anggota.schema.ts
+│       │   ├── auth.schema.ts
+│       │   ├── buku.schema.ts
+│       │   └── peminjaman.schema.ts                # Validasi koordinat GPS & Data URL JPEG/PNG/WebP
+│       └── utils/
+│           ├── async-handler.ts
+│           └── http-error.ts
+├── frontend/                                       # SvelteKit 3 + Svelte 5 Runes + Capacitor 8 Android
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── .npmrc
+│   ├── README.md
+│   ├── capacitor.config.ts                         # appId: id.my.drynfr.perpuspaw, appName: PerpusPAW
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts                              # @sveltejs/adapter-static SPA fallback index.html
+│   ├── static/
+│   │   ├── _redirects                              # /* /index.html 200 (Cloudflare Pages SPA fallback)
+│   │   └── robots.txt
+│   ├── src/
+│   │   ├── app.css                                 # Design tokens Figma Books Store, @container table, <dialog>
+│   │   ├── app.d.ts
+│   │   ├── app.html                                # lang="id", viewport-fit=cover
+│   │   ├── env.ts                                  # PUBLIC_API_URL, PUBLIC_APK_URL, PUBLIC_GOOGLE_MAPS_API_KEY
+│   │   ├── lib/
+│   │   │   ├── api.ts                              # HTTP client JWT & tipe kontrak API
+│   │   │   ├── auth.svelte.ts                      # State autentikasi global Svelte 5 $state
+│   │   │   ├── index.ts
+│   │   │   ├── native.ts                           # Wrapper Capacitor GPS, Kamera Belakang, & kompresi Canvas
+│   │   │   ├── validators.ts                       # Validasi form sisi klien
+│   │   │   ├── assets/
+│   │   │   │   └── favicon.svg
+│   │   │   └── components/
+│   │   │       ├── AlertBanner.svelte              # Notifikasi sukses/galat
+│   │   │       ├── BookCover.svelte                # Sampul buku geometris offline deterministik
+│   │   │       ├── BukuForm.svelte                 # Form tambah/ubah buku (khusus admin)
+│   │   │       ├── MapPreview.svelte               # Google Maps Embed API (view mode) + fallback koordinat
+│   │   │       └── Navbar.svelte                   # Navigasi sticky responsif + aria-current="page"
+│   │   └── routes/
+│   │       ├── +layout.svelte                      # Shell layout + footer gelap lisensi MIT
+│   │       ├── +layout.ts                          # prerender = false (mode SPA)
+│   │       ├── +page.svelte                        # Beranda: Hero, search, carousel buku, banner APK Capacitor
+│   │       ├── login/+page.svelte
+│   │       ├── register/+page.svelte
+│   │       ├── buku/
+│   │       │   ├── +page.svelte                    # Katalog role-based + filter A–Z/0–9/Simbol + sort + pagination
+│   │       │   ├── +page.ts
+│   │       │   └── [id]/
+│   │       │       ├── +page.svelte                # Detail buku + tombol Pinjam Buku
+│   │       │       └── +page.ts
+│   │       ├── peminjaman/
+│   │       │   ├── +page.svelte                    # Transaksi pinjam/kembali + GPS + kamera rak + native <dialog>
+│   │       │   └── +page.ts
+│   │       └── anggota/
+│   │           ├── +page.svelte                    # CRUD Anggota (khusus admin)
+│   │           └── +page.ts
+│   └── android/                                    # Proyek Native Android Capacitor 8 (Gradle 8.14.3, JDK 21)
+│       ├── .gitignore
+│       ├── build.gradle
+│       ├── settings.gradle                         # Plugin foojay-resolver-convention (auto JDK 21)
+│       ├── variables.gradle                        # minSdk 24, compileSdk/targetSdk 36
+│       ├── gradlew / gradlew.bat
+│       └── app/
+│           ├── build.gradle
+│           └── src/
+│               ├── debug/AndroidManifest.xml       # usesCleartextTraffic khusus debug lokal
+│               └── main/
+│                   ├── AndroidManifest.xml         # Permission INTERNET, GPS Fine/Coarse, CAMERA
+│                   ├── java/id/my/drynfr/perpuspaw/MainActivity.java
+│                   └── res/                        # Ikon launcher, splash screen, file_paths
+└── docs/                                           # Dokumentasi teknis & pengujian Tugas 5
+    ├── SCHEMA.sql                                  # DDL PostgreSQL lengkap + ERD Mermaid
+    ├── SECURITY.md                                 # Kontrol keamanan RBAC, Anti-IDOR, Rate Limit, WAF
+    ├── STRUKTUR.txt                                # Pohon direktori monorepo bersih (file ini)
+    ├── CATATAN.md                                  # Keputusan arsitektur & teknis
+    ├── SOURCE_LISTING.md                           # Ringkasan listing kode inti (tanpa .env)
+    └── HASIL_UJI.md                                # Matriks pengujian Web & Android APK + SHA-256
