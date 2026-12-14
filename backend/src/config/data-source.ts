@@ -4,15 +4,20 @@ import { Anggota } from "../entities/Anggota";
 import { Buku } from "../entities/Buku";
 import { Peminjaman } from "../entities/Peminjaman";
 
-// Konfigurasi koneksi PostgreSQL menggunakan TypeORM
+// Konfigurasi koneksi PostgreSQL menggunakan TypeORM (mendukung DB lokal maupun Cloud SSL)
 export const AppDataSource = new DataSource({
   type: "postgres",
-  host: env.db.host,
-  port: env.db.port,
-  username: env.db.user,
-  password: env.db.password,
-  database: env.db.name,
-  // synchronize: true hanya untuk pengembangan; produksi gunakan migration
+  ...(env.db.url
+    ? { url: env.db.url }
+    : {
+        host: env.db.host,
+        port: env.db.port,
+        username: env.db.user,
+        password: env.db.password,
+        database: env.db.name,
+      }),
+  ssl: env.db.ssl ? { rejectUnauthorized: false } : false,
+  // synchronize: true untuk sinkronisasi skema otomatis; produksi skala besar gunakan migration
   synchronize: true,
   logging: false,
   entities: [Anggota, Buku, Peminjaman],

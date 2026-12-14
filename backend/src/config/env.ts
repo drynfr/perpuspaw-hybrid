@@ -3,17 +3,26 @@ import dotenv from "dotenv";
 // Muat variabel lingkungan dari file .env
 dotenv.config();
 
-const requiredEnvVars = [
+const databaseUrl = process.env.DATABASE_URL?.trim() || undefined;
+
+const baseRequiredVars = [
   "PORT",
+  "JWT_SECRET",
+  "JWT_EXPIRES_IN",
+  "CORS_ORIGIN",
+] as const;
+
+const dbHostVars = [
   "DB_HOST",
   "DB_PORT",
   "DB_USER",
   "DB_PASSWORD",
   "DB_NAME",
-  "JWT_SECRET",
-  "JWT_EXPIRES_IN",
-  "CORS_ORIGIN",
 ] as const;
+
+const requiredEnvVars: readonly string[] = databaseUrl
+  ? baseRequiredVars
+  : [...baseRequiredVars, ...dbHostVars];
 
 // Pastikan semua variabel wajib terisi sebelum server berjalan
 const missing = requiredEnvVars.filter((key) => {
@@ -29,26 +38,32 @@ if (missing.length > 0) {
 }
 
 const port = Number(process.env.PORT);
-const dbPort = Number(process.env.DB_PORT);
+const dbPort = process.env.DB_PORT ? Number(process.env.DB_PORT) : 5432;
 
 if (Number.isNaN(port) || port <= 0) {
   console.error("[ENV ERROR] PORT harus berupa angka positif.");
   process.exit(1);
 }
 
-if (Number.isNaN(dbPort) || dbPort <= 0) {
+if (!databaseUrl && (Number.isNaN(dbPort) || dbPort <= 0)) {
   console.error("[ENV ERROR] DB_PORT harus berupa angka positif.");
   process.exit(1);
 }
 
+const dbSsl =
+  (process.env.DB_SSL ?? "false").trim().toLowerCase() === "true" ||
+  (process.env.DB_SSL ?? "").trim() === "1";
+
 export const env = {
   port,
   db: {
-    host: process.env.DB_HOST as string,
+    url: databaseUrl,
+    host: (process.env.DB_HOST ?? "localhost").trim(),
     port: dbPort,
-    user: process.env.DB_USER as string,
-    password: process.env.DB_PASSWORD as string,
-    name: process.env.DB_NAME as string,
+    user: (process.env.DB_USER ?? "postgres").trim(),
+    password: process.env.DB_PASSWORD ?? "",
+    name: (process.env.DB_NAME ?? "tugas5_paw").trim(),
+    ssl: dbSsl,
   },
   jwt: {
     secret: process.env.JWT_SECRET as string,

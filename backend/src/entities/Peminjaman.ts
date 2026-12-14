@@ -8,7 +8,7 @@ import {
 import { Anggota } from "./Anggota";
 import { Buku } from "./Buku";
 
-// Entity Peminjaman untuk mencatat transaksi pinjam dan kembali buku
+// Entity Peminjaman untuk mencatat transaksi pinjam & kembali buku beserta metadata native (GPS + Foto Bukti Rak)
 @Entity({ name: "peminjaman" })
 export class Peminjaman {
   @PrimaryGeneratedColumn()
@@ -34,4 +34,13 @@ export class Peminjaman {
 
   @Column({ type: "varchar", length: 20, default: "dipinjam" })
   status: string;
+
+  @Column({ type: "varchar", length: 100, nullable: true })
+  lokasiPinjam: string | null;
+
+  @Column({ type: "varchar", length: 100, nullable: true })
+  lokasiKembali: string | null;
+
+  @Column({ type: "text", nullable: true })
+  buktiKembali: string | null;
 }

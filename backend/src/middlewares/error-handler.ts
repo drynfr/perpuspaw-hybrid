@@ -32,7 +32,19 @@ export function errorHandler(
     return;
   }
 
-  // 2. JSON body tidak valid dari express.json()
+  // 2. Payload melebihi batas express.json({ limit: "2mb" })
+  if (
+    (err as { type?: string; status?: number })?.type === "entity.too.large" ||
+    (err as { status?: number })?.status === 413
+  ) {
+    res.status(413).json({
+      success: false,
+      message: "Ukuran data melebihi batas maksimal (2 MB)",
+    });
+    return;
+  }
+
+  // 3. JSON body tidak valid dari express.json()
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({
       success: false,

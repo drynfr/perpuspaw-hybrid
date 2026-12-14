@@ -17,10 +17,18 @@ function todayDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-// GET /api/peminjaman — daftar semua transaksi peminjaman
+// GET /api/peminjaman — daftar transaksi peminjaman (admin: semua, anggota: milik sendiri)
 export const listPeminjaman = asyncHandler(
-  async (_req: Request, res: Response) => {
-    const daftar = await peminjamanRepo().find({ order: { id: "ASC" } });
+  async (req: Request, res: Response) => {
+    const user = req.user!;
+    const daftar =
+      user.role === "admin"
+        ? await peminjamanRepo().find({ order: { id: "ASC" } })
+        : await peminjamanRepo().find({
+            where: { anggota: { id: user.sub } },
+            order: { id: "ASC" },
+          });
+
     res.json({
       success: true,
       data: daftar,
@@ -28,14 +36,19 @@ export const listPeminjaman = asyncHandler(
   }
 );
 
-// GET /api/peminjaman/:id — detail transaksi peminjaman
+// GET /api/peminjaman/:id — detail transaksi peminjaman (dilindungi anti-IDOR)
 export const detailPeminjaman = asyncHandler(
   async (req: Request, res: Response) => {
+    const user = req.user!;
     const id = parseIdParam(req.params.id);
     const peminjaman = await peminjamanRepo().findOne({ where: { id } });
 
     if (!peminjaman) {
       throw new HttpError(404, "Peminjaman tidak ditemukan");
+    }
+
+    if (user.role !== "admin" && peminjaman.anggota.id !== user.sub) {
+      throw new HttpError(403, "Akses ditolak");
     }
 
     res.json({
@@ -45,10 +58,19 @@ export const detailPeminjaman = asyncHandler(
   }
 );
 
-// POST /api/peminjaman — pinjam buku (mengurangi stok dalam transaksi)
+// POST /api/peminjaman — pinjam buku (mengurangi stok dalam transaksi + anti-IDOR)
 export const createPeminjaman = asyncHandler(
   async (req: Request, res: Response) => {
+    const user = req.user!;
     const data = createPeminjamanSchema.parse(req.body);
+
+    // Anti-IDOR: anggota biasa hanya boleh meminjam untuk dirinya sendiri
+    if (user.role !== "admin" && data.anggotaId !== user.sub) {
+      throw new HttpError(
+        403,
+        "Akses ditolak: tidak dapat meminjam atas nama anggota lain"
+      );
+    }
 
     const saved = await AppDataSource.transaction(async (manager) => {
       const anggota = await manager.findOne(Anggota, {
@@ -79,6 +101,9 @@ export const createPeminjaman = asyncHandler(
         tanggalPinjam: data.tanggalPinjam ?? todayDate(),
         tanggalKembali: null,
         status: "dipinjam",
+        lokasiPinjam: data.lokasiPinjam ?? null,
+        lokasiKembali: null,
+        buktiKembali: null,
       });
 
       return manager.save(peminjaman);
@@ -92,9 +117,10 @@ export const createPeminjaman = asyncHandler(
   }
 );
 
-// PUT /api/peminjaman/:id — kembalikan buku (menambah stok dalam transaksi)
+// PUT /api/peminjaman/:id — kembalikan buku (menambah stok + simpan GPS & foto bukti rak + anti-IDOR)
 export const kembalikanPeminjaman = asyncHandler(
   async (req: Request, res: Response) => {
+    const user = req.user!;
     const id = parseIdParam(req.params.id);
     const body = kembalikanPeminjamanSchema.parse(req.body ?? {});
 
@@ -104,6 +130,11 @@ export const kembalikanPeminjaman = asyncHandler(
       });
       if (!peminjaman) {
         throw new HttpError(404, "Peminjaman tidak ditemukan");
+      }
+
+      // Anti-IDOR: anggota biasa hanya boleh mengembalikan transaksi miliknya sendiri
+      if (user.role !== "admin" && peminjaman.anggota.id !== user.sub) {
+        throw new HttpError(403, "Akses ditolak");
       }
 
       if (peminjaman.status !== "dipinjam") {
@@ -122,6 +153,12 @@ export const kembalikanPeminjaman = asyncHandler(
 
       peminjaman.status = "dikembalikan";
       peminjaman.tanggalKembali = body.tanggalKembali ?? todayDate();
+      if (body.lokasiKembali !== undefined) {
+        peminjaman.lokasiKembali = body.lokasiKembali;
+      }
+      if (body.buktiKembali !== undefined) {
+        peminjaman.buktiKembali = body.buktiKembali;
+      }
 
       return manager.save(peminjaman);
     });

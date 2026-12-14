@@ -6,11 +6,14 @@ import peminjamanRoutes from "./peminjaman.routes";
 
 const router = Router();
 
-// Endpoint cek kesehatan server
+// Endpoint cek kesehatan server & konektivitas Web/APK
 router.get("/health", (_req, res) => {
   res.json({
     success: true,
-    data: { status: "ok" },
+    data: {
+      status: "ok",
+      timestamp: new Date().toISOString(),
+    },
   });
 });
 

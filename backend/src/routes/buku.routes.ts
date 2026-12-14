@@ -12,8 +12,8 @@ const router = Router();
 
 router.get("/", listBuku);
 router.get("/:id", detailBuku);
-router.post("/", authMiddleware, createBuku);
-router.put("/:id", authMiddleware, updateBuku);
+router.post("/", authMiddleware, requireRole("admin"), createBuku);
+router.put("/:id", authMiddleware, requireRole("admin"), updateBuku);
 router.delete("/:id", authMiddleware, requireRole("admin"), deleteBuku);
 
 export default router;
